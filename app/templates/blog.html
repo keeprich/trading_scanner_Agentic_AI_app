@@ -1,0 +1,349 @@
+{% extends "base.html" %}
+
+{% block title %}Blog - Trading Scanner{% endblock %}
+
+{% block extra_css %}
+<style>
+    .blog-hero {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 4rem 2rem;
+        text-align: center;
+        margin-bottom: 4rem;
+    }
+    
+    .blog-hero h1 {
+        font-size: 3rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
+    }
+    
+    .blog-section {
+        padding: 4rem 0;
+    }
+    
+    .blog-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fill, minmax(350px, 1fr));
+        gap: 2rem;
+        margin-bottom: 4rem;
+    }
+    
+    .blog-card {
+        background: white;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        transition: all 0.3s ease;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .blog-card:hover {
+        transform: translateY(-8px);
+        box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+    }
+    
+    .blog-card-image {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        height: 200px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        position: relative;
+    }
+    
+    .blog-card-image i {
+        font-size: 3.5rem;
+        color: rgba(255,255,255,0.2);
+    }
+    
+    .blog-card-tag {
+        position: absolute;
+        top: 15px;
+        right: 15px;
+        background: rgba(255,255,255,0.2);
+        color: white;
+        padding: 0.4rem 1rem;
+        border-radius: 20px;
+        font-size: 0.8rem;
+        font-weight: 600;
+        backdrop-filter: blur(4px);
+    }
+    
+    .blog-card-content {
+        padding: 2rem;
+        flex-grow: 1;
+        display: flex;
+        flex-direction: column;
+    }
+    
+    .blog-meta {
+        display: flex;
+        gap: 1rem;
+        font-size: 0.85rem;
+        color: #999;
+        margin-bottom: 1rem;
+    }
+    
+    .blog-meta i {
+        color: #667eea;
+        margin-right: 0.25rem;
+    }
+    
+    .blog-card h3 {
+        font-size: 1.3rem;
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 0.75rem;
+        line-height: 1.4;
+    }
+    
+    .blog-card p {
+        color: #666;
+        font-size: 0.95rem;
+        line-height: 1.6;
+        margin-bottom: 1.5rem;
+        flex-grow: 1;
+    }
+    
+    .read-more {
+        display: inline-block;
+        color: #667eea;
+        font-weight: 600;
+        text-decoration: none;
+        transition: all 0.3s ease;
+    }
+    
+    .read-more:hover {
+        color: #764ba2;
+        transform: translateX(5px);
+    }
+    
+    .read-more i {
+        margin-left: 0.5rem;
+    }
+    
+    .featured-post {
+        background: white;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        margin-bottom: 4rem;
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 0;
+    }
+    
+    @media (max-width: 768px) {
+        .featured-post {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    .featured-image {
+        background: linear-gradient(135deg, #28a745 0%, #20c997 100%);
+        min-height: 300px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .featured-image i {
+        font-size: 4rem;
+        color: rgba(255,255,255,0.2);
+    }
+    
+    .featured-content {
+        padding: 3rem;
+        display: flex;
+        flex-direction: column;
+        justify-content: center;
+    }
+    
+    .featured-tag {
+        display: inline-block;
+        background: #28a745;
+        color: white;
+        padding: 0.5rem 1rem;
+        border-radius: 20px;
+        font-size: 0.85rem;
+        font-weight: 600;
+        margin-bottom: 1rem;
+        width: fit-content;
+    }
+    
+    .featured-content h2 {
+        font-size: 2rem;
+        color: #333;
+        margin-bottom: 1rem;
+        line-height: 1.3;
+    }
+    
+    .featured-content p {
+        color: #666;
+        font-size: 1.05rem;
+        line-height: 1.7;
+        margin-bottom: 1.5rem;
+    }
+    
+    .featured-meta {
+        display: flex;
+        gap: 2rem;
+        font-size: 0.9rem;
+        color: #999;
+        margin-bottom: 1.5rem;
+    }
+    
+    .featured-meta i {
+        color: #667eea;
+        margin-right: 0.5rem;
+    }
+    
+    .categories {
+        display: flex;
+        gap: 1rem;
+        flex-wrap: wrap;
+        margin: 3rem 0;
+    }
+    
+    .category-btn {
+        padding: 0.6rem 1.5rem;
+        background: #f8f9fa;
+        color: #667eea;
+        border: 2px solid #667eea;
+        border-radius: 20px;
+        cursor: pointer;
+        font-weight: 600;
+        transition: all 0.3s ease;
+        text-decoration: none;
+    }
+    
+    .category-btn:hover,
+    .category-btn.active {
+        background: #667eea;
+        color: white;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="blog-hero">
+    <div class="container">
+        <h1><i class="bi bi-book"></i> Trading Blog</h1>
+        <p style="font-size: 1.2rem; opacity: 0.95;">Insights, strategies, and market analysis from our team of experts</p>
+    </div>
+</div>
+
+<!-- Blog Section -->
+<section class="blog-section">
+    <div class="container">
+        <!-- Featured Post -->
+        {% if featured_post %}
+        <div class="featured-post">
+            <div class="featured-image">
+                <i class="bi bi-trending-up"></i>
+            </div>
+            <div class="featured-content">
+                <span class="featured-tag">Featured</span>
+                <h2>{{ featured_post.title }}</h2>
+                <p>{{ featured_post.excerpt }}</p>
+                <div class="featured-meta">
+                    <span><i class="bi bi-calendar3"></i> {{ featured_post.created_at.strftime('%B %d, %Y') }}</span>
+                    <span><i class="bi bi-person"></i> {{ featured_post.author }}</span>
+                    <span><i class="bi bi-clock"></i> {{ featured_post.read_time }} min read</span>
+                </div>
+                <a href="{{ url_for('main.blog_post', id=featured_post.id) }}" class="read-more">Read Article <i class="bi bi-arrow-right"></i></a>
+            </div>
+        </div>
+        {% else %}
+        <div style="text-align: center; padding: 2rem; background: #f8f9fa; border-radius: 12px; margin-bottom: 4rem;">
+            <p style="color: #999;">No featured posts available. Check back soon!</p>
+        </div>
+        {% endif %}
+
+        <!-- Blog Categories -->
+        <h3 style="margin-bottom: 1rem;">Filter by Category</h3>
+        <div class="categories">
+            <a href="{{ url_for('main.blog') }}" class="category-btn {% if not category %}active{% endif %}">All Posts</a>
+            <a href="{{ url_for('main.blog', category='Trading') }}" class="category-btn {% if category == 'Trading' %}active{% endif %}">Trading Strategies</a>
+            <a href="{{ url_for('main.blog', category='Analysis') }}" class="category-btn {% if category == 'Analysis' %}active{% endif %}">Market Analysis</a>
+            <a href="{{ url_for('main.blog', category='Tips') }}" class="category-btn {% if category == 'Tips' %}active{% endif %}">Tips & Tricks</a>
+            <a href="{{ url_for('main.blog', category='Market') }}" class="category-btn {% if category == 'Market' %}active{% endif %}">Market News</a>
+        </div>
+
+        <!-- Blog Posts Grid -->
+        <h3 style="margin: 3rem 0 1.5rem;">Latest Articles</h3>
+        {% if posts %}
+        <div class="blog-grid">
+            {% for post in posts.items %}
+            <div class="blog-card">
+                <div class="blog-card-image">
+                    <span class="blog-card-tag">{{ post.category }}</span>
+                    <i class="bi bi-book"></i>
+                </div>
+                <div class="blog-card-content">
+                    <div class="blog-meta">
+                        <span><i class="bi bi-calendar3"></i> {{ post.created_at.strftime('%B %d, %Y') }}</span>
+                        <span><i class="bi bi-person"></i> {{ post.author }}</span>
+                    </div>
+                    <h3>{{ post.title }}</h3>
+                    <p>{{ post.excerpt }}</p>
+                    <a href="{{ url_for('main.blog_post', id=post.id) }}" class="read-more">Read More <i class="bi bi-arrow-right"></i></a>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+
+        <!-- Pagination -->
+        {% if posts.pages > 1 %}
+        <div style="display: flex; justify-content: center; gap: 0.5rem; margin-top: 3rem;">
+            {% if posts.has_prev %}
+            <a href="{{ url_for('main.blog', page=posts.prev_num, category=category or '') }}" 
+               class="category-btn" style="padding: 0.5rem 1rem;">← Previous</a>
+            {% endif %}
+
+            {% for page_num in posts.iter_pages() %}
+                {% if page_num %}
+                    {% if page_num == posts.page %}
+                    <span class="category-btn active" style="padding: 0.5rem 1rem;">{{ page_num }}</span>
+                    {% else %}
+                    <a href="{{ url_for('main.blog', page=page_num, category=category or '') }}" 
+                       class="category-btn" style="padding: 0.5rem 1rem;">{{ page_num }}</a>
+                    {% endif %}
+                {% else %}
+                <span style="padding: 0.5rem;">...</span>
+                {% endif %}
+            {% endfor %}
+
+            {% if posts.has_next %}
+            <a href="{{ url_for('main.blog', page=posts.next_num, category=category or '') }}" 
+               class="category-btn" style="padding: 0.5rem 1rem;">Next →</a>
+            {% endif %}
+        </div>
+        {% endif %}
+        {% else %}
+        <div style="text-align: center; padding: 3rem; background: #f8f9fa; border-radius: 12px;">
+            <i class="bi bi-inbox" style="font-size: 3rem; color: #ddd; display: block; margin-bottom: 1rem;"></i>
+            <h3 style="color: #999;">No Blog Posts Found</h3>
+            <p style="color: #aaa;">Check back soon for new articles!</p>
+            {% if current_user.is_authenticated and current_user.is_admin %}
+            <a href="{{ url_for('main.add_blog_post') }}" class="read-more" style="margin-top: 1rem;">
+                Create First Post <i class="bi bi-arrow-right"></i>
+            </a>
+            {% endif %}
+        </div>
+        {% endif %}
+
+        <!-- Admin Link -->
+        {% if current_user.is_authenticated and current_user.is_admin %}
+        <div style="text-align: center; margin-top: 3rem; padding-top: 2rem; border-top: 1px solid #eee;">
+            <a href="{{ url_for('main.admin_dashboard') }}" style="color: #667eea; text-decoration: none; font-weight: 600;">
+                <i class="bi bi-gear"></i> Manage Blog Posts →
+            </a>
+        </div>
+        {% endif %}
+    </div>
+</section>
+{% endblock %}

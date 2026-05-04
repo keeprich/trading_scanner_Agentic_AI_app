@@ -1,0 +1,635 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Trading Scanner{% endblock %}
+
+{% block extra_css %}
+<style>
+    @keyframes fadeInUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+    
+    @keyframes slideInLeft {
+        from {
+            opacity: 0;
+            transform: translateX(-50px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+    
+    @keyframes slideInRight {
+        from {
+            opacity: 0;
+            transform: translateX(50px);
+        }
+        to {
+            opacity: 1;
+            transform: translateX(0);
+        }
+    }
+    
+    @keyframes pulse {
+        0%, 100% { opacity: 1; }
+        50% { opacity: 0.7; }
+    }
+    
+    @keyframes bounce {
+        0%, 100% { transform: translateY(0); }
+        50% { transform: translateY(-10px); }
+    }
+    
+    @keyframes chartGrow {
+        from {
+            height: 0;
+            opacity: 0;
+        }
+        to {
+            height: 100%;
+            opacity: 1;
+        }
+    }
+    
+    @keyframes float {
+        0%, 100% { transform: translateY(0px); }
+        50% { transform: translateY(-20px); }
+    }
+    
+    .hero-section {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 6rem 2rem;
+        text-align: center;
+        margin-bottom: 4rem;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .hero-section::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        pointer-events: none;
+    }
+    
+    .hero-content {
+        position: relative;
+        z-index: 1;
+        animation: fadeInUp 0.8s ease-out;
+    }
+    
+    .hero-section h1 {
+        font-size: 3.5rem;
+        font-weight: 700;
+        margin-bottom: 1.5rem;
+        text-shadow: 2px 2px 4px rgba(0,0,0,0.2);
+        animation: slideInLeft 0.8s ease-out;
+    }
+    
+    .hero-section p {
+        font-size: 1.3rem;
+        margin-bottom: 2rem;
+        opacity: 0.95;
+        max-width: 600px;
+        margin-left: auto;
+        margin-right: auto;
+        animation: slideInRight 0.8s ease-out 0.2s backwards;
+    }
+    
+    .chart-animation {
+        position: relative;
+        height: 100px;
+        margin: 2rem 0;
+        animation: fadeInUp 0.8s ease-out 0.4s backwards;
+    }
+    
+    .chart-bar {
+        display: inline-block;
+        width: 12px;
+        background: rgba(255,255,255,0.3);
+        margin: 0 4px;
+        border-radius: 4px 4px 0 0;
+        animation: chartGrow 0.8s ease-out forwards;
+    }
+    
+    .chart-bar:nth-child(1) { height: 30%; animation-delay: 0.5s; }
+    .chart-bar:nth-child(2) { height: 50%; animation-delay: 0.6s; }
+    .chart-bar:nth-child(3) { height: 70%; animation-delay: 0.7s; }
+    .chart-bar:nth-child(4) { height: 60%; animation-delay: 0.8s; }
+    .chart-bar:nth-child(5) { height: 85%; animation-delay: 0.9s; }
+    
+    .cta-buttons {
+        display: flex;
+        gap: 1.5rem;
+        justify-content: center;
+        flex-wrap: wrap;
+        animation: fadeInUp 0.8s ease-out 0.6s backwards;
+    }
+    
+    .cta-buttons .btn {
+        padding: 0.75rem 2.5rem;
+        font-weight: 600;
+        font-size: 1.1rem;
+        border-radius: 50px;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-light {
+        background: white;
+        color: #667eea;
+        border: 2px solid white;
+    }
+    
+    .btn-light:hover {
+        background: transparent;
+        color: white;
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+    }
+    
+    .btn-outline-light {
+        background: transparent;
+        color: white;
+        border: 2px solid white;
+    }
+    
+    .btn-outline-light:hover {
+        background: white;
+        color: #667eea;
+        transform: translateY(-2px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.2);
+    }
+    
+    .features-section {
+        padding: 4rem 0;
+        background: #f8f9fa;
+    }
+    
+    .feature-card {
+        text-align: center;
+        padding: 2rem;
+        border-radius: 12px;
+        background: white;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        transition: all 0.3s ease;
+        height: 100%;
+        animation: fadeInUp 0.6s ease-out forwards;
+        opacity: 0;
+    }
+    
+    .feature-card:nth-child(1) { animation-delay: 0.1s; }
+    .feature-card:nth-child(2) { animation-delay: 0.2s; }
+    .feature-card:nth-child(3) { animation-delay: 0.3s; }
+    .feature-card:nth-child(4) { animation-delay: 0.4s; }
+    
+    .feature-card:hover {
+        transform: translateY(-10px);
+        box-shadow: 0 8px 30px rgba(0,0,0,0.15);
+    }
+    
+    .feature-icon {
+        font-size: 3rem;
+        color: #667eea;
+        margin-bottom: 1rem;
+        display: inline-block;
+        transition: all 0.3s ease;
+    }
+    
+    .feature-card:hover .feature-icon {
+        transform: scale(1.2) rotate(5deg);
+        animation: bounce 0.6s ease-in-out;
+    }
+    
+    .feature-card h5 {
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 1rem;
+    }
+    
+    .feature-card p {
+        color: #666;
+        font-size: 0.95rem;
+        line-height: 1.6;
+    }
+    
+    .stats-section {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 4rem 0;
+        text-align: center;
+        position: relative;
+        overflow: hidden;
+    }
+    
+    .stats-section::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        pointer-events: none;
+    }
+    
+    .stat-box {
+        padding: 2rem;
+        position: relative;
+        z-index: 1;
+        animation: fadeInUp 0.6s ease-out forwards;
+        opacity: 0;
+    }
+    
+    .stat-box:nth-child(1) { animation-delay: 0.1s; }
+    .stat-box:nth-child(2) { animation-delay: 0.2s; }
+    .stat-box:nth-child(3) { animation-delay: 0.3s; }
+    .stat-box:nth-child(4) { animation-delay: 0.4s; }
+    
+    .stat-number {
+        font-size: 2.5rem;
+        font-weight: 700;
+        display: block;
+        animation: pulse 2s ease-in-out infinite;
+    }
+    
+    .stat-label {
+        font-size: 1rem;
+        opacity: 0.9;
+    }
+    
+    .how-it-works {
+        padding: 4rem 0;
+    }
+    
+    .step {
+        text-align: center;
+        margin-bottom: 2rem;
+        animation: fadeInUp 0.6s ease-out forwards;
+        opacity: 0;
+    }
+    
+    .step:nth-child(1) { animation-delay: 0.1s; }
+    .step:nth-child(2) { animation-delay: 0.2s; }
+    .step:nth-child(3) { animation-delay: 0.3s; }
+    
+    .step-number {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 50px;
+        height: 50px;
+        background: #667eea;
+        color: white;
+        border-radius: 50%;
+        font-weight: 700;
+        font-size: 1.5rem;
+        margin-bottom: 1rem;
+        transition: all 0.3s ease;
+    }
+    
+    .step:hover .step-number {
+        transform: scale(1.1) rotate(360deg);
+        background: #764ba2;
+        animation-duration: 0.6s;
+    }
+    
+    .step h5 {
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+    }
+    
+    .step p {
+        color: #666;
+    }
+    
+    .cta-section {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 4rem 2rem;
+        text-align: center;
+        border-radius: 12px;
+        margin: 4rem 0;
+        position: relative;
+        overflow: hidden;
+        animation: slideInUp 0.8s ease-out;
+    }
+    
+    .cta-section::before {
+        content: '';
+        position: absolute;
+        top: 0;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        background: url("data:image/svg+xml,%3Csvg width='60' height='60' viewBox='0 0 60 60' xmlns='http://www.w3.org/2000/svg'%3E%3Cg fill='none' fill-rule='evenodd'%3E%3Cg fill='%23ffffff' fill-opacity='0.05'%3E%3Cpath d='M36 34v-4h-2v4h-4v2h4v4h2v-4h4v-2h-4zm0-30V0h-2v4h-4v2h4v4h2V6h4V4h-4zM6 34v-4H4v4H0v2h4v4h2v-4h4v-2H6zM6 4V0H4v4H0v2h4v4h2V6h4V4H6z'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E");
+        pointer-events: none;
+    }
+    
+    .cta-section-content {
+        position: relative;
+        z-index: 1;
+    }
+    
+    .cta-section h2 {
+        font-size: 2.5rem;
+        margin-bottom: 1.5rem;
+        animation: slideInLeft 0.8s ease-out;
+    }
+    
+    .cta-section p {
+        font-size: 1.1rem;
+        margin-bottom: 2rem;
+        opacity: 0.95;
+        animation: slideInRight 0.8s ease-out 0.2s backwards;
+    }
+    
+    .navbar {
+        padding: 1rem 0;
+    }
+    
+    body {
+        background: white;
+    }
+    
+    .navbar-brand {
+        animation: float 3s ease-in-out infinite;
+    }
+    
+    /* Trading chart visualization */
+    .trading-chart {
+        display: flex;
+        align-items: flex-end;
+        justify-content: center;
+        gap: 8px;
+        height: 150px;
+        margin: 20px 0;
+    }
+    
+    .chart-bar-container {
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        flex: 1;
+    }
+    
+    .animated-chart-bar {
+        width: 100%;
+        background: linear-gradient(to top, #667eea, #764ba2);
+        border-radius: 4px 4px 0 0;
+        transition: all 0.3s ease;
+        position: relative;
+    }
+    
+    .chart-bar-container:hover .animated-chart-bar {
+        filter: brightness(1.2);
+        transform: scaleY(1.1);
+    }
+    
+    @keyframes slideInUp {
+        from {
+            opacity: 0;
+            transform: translateY(30px);
+        }
+        to {
+            opacity: 1;
+            transform: translateY(0);
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="hero-section mt-0">
+    <div class="container">
+        <div class="hero-content">
+            <h1><i class="bi bi-graph-up-arrow"></i> Trading Scanner</h1>
+            <p>Intelligent stock scanning and real-time trading signals for informed investment decisions</p>
+            
+            <!-- Animated Chart -->
+            <div class="chart-animation">
+                <div class="chart-bar" style="height: 30%;"></div>
+                <div class="chart-bar" style="height: 50%;"></div>
+                <div class="chart-bar" style="height: 70%;"></div>
+                <div class="chart-bar" style="height: 60%;"></div>
+                <div class="chart-bar" style="height: 85%;"></div>
+            </div>
+            
+            <div class="cta-buttons">
+                {% if current_user.is_authenticated %}
+                    <a href="{{ url_for('main.dashboard') }}" class="btn btn-light">
+                        <i class="bi bi-speedometer2"></i> Go to Dashboard
+                    </a>
+                    <a href="{{ url_for('auth.logout') }}" class="btn btn-outline-light">
+                        <i class="bi bi-box-arrow-right"></i> Logout
+                    </a>
+                {% else %}
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-light">
+                        <i class="bi bi-person-plus"></i> Start Free
+                    </a>
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light">
+                        <i class="bi bi-box-arrow-in-right"></i> Login
+                    </a>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Features Section -->
+<section class="features-section">
+    <div class="container">
+        <div class="row mb-5">
+            <div class="col-lg-8 mx-auto text-center">
+                <h2 class="mb-3">Powerful Features</h2>
+                <p class="text-muted">Everything you need for successful trading analysis</p>
+            </div>
+        </div>
+        
+        <div class="row g-4">
+            <div class="col-md-6 col-lg-3">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="bi bi-lightning-charge"></i>
+                    </div>
+                    <h5>Real-Time Scanning</h5>
+                    <p>Get instant stock market data and signals updated every 30 seconds for accurate trading decisions</p>
+                    <div class="trading-chart" style="margin-top: 1.5rem;">
+                        <div class="chart-bar-container">
+                            <div class="animated-chart-bar" style="height: 40%;"></div>
+                        </div>
+                        <div class="chart-bar-container">
+                            <div class="animated-chart-bar" style="height: 60%;"></div>
+                        </div>
+                        <div class="chart-bar-container">
+                            <div class="animated-chart-bar" style="height: 80%;"></div>
+                        </div>
+                        <div class="chart-bar-container">
+                            <div class="animated-chart-bar" style="height: 50%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6 col-lg-3">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="bi bi-bar-chart"></i>
+                    </div>
+                    <h5>Trading Signals</h5>
+                    <p>Clear BUY, SELL, and HOLD signals powered by advanced market analysis algorithms</p>
+                    <div class="mt-3">
+                        <span class="badge bg-success p-2 me-2"><i class="bi bi-arrow-up"></i> 35%</span>
+                        <span class="badge bg-warning p-2"><i class="bi bi-arrow-right"></i> 42%</span>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6 col-lg-3">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="bi bi-shield-lock"></i>
+                    </div>
+                    <h5>Secure Account</h5>
+                    <p>Your data is protected with industry-standard encryption and secure authentication</p>
+                    <div class="mt-3">
+                        <i class="bi bi-check-circle-fill" style="color: #4caf50; font-size: 1.5rem; margin: 0 5px;"></i>
+                        <i class="bi bi-lock-fill" style="color: #667eea; font-size: 1.5rem; margin: 0 5px;"></i>
+                    </div>
+                </div>
+            </div>
+            
+            <div class="col-md-6 col-lg-3">
+                <div class="feature-card">
+                    <div class="feature-icon">
+                        <i class="bi bi-graph-up"></i>
+                    </div>
+                    <h5>Portfolio Tracking</h5>
+                    <p>Monitor your investments and track performance with detailed analytics dashboard</p>
+                    <div class="trading-chart" style="margin-top: 1.5rem;">
+                        <div class="chart-bar-container">
+                            <div class="animated-chart-bar" style="height: 50%;"></div>
+                        </div>
+                        <div class="chart-bar-container">
+                            <div class="animated-chart-bar" style="height: 70%;"></div>
+                        </div>
+                        <div class="chart-bar-container">
+                            <div class="animated-chart-bar" style="height: 60%;"></div>
+                        </div>
+                        <div class="chart-bar-container">
+                            <div class="animated-chart-bar" style="height: 85%;"></div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- How It Works Section -->
+<section class="how-it-works">
+    <div class="container">
+        <div class="row mb-5">
+            <div class="col-lg-8 mx-auto text-center">
+                <h2 class="mb-3">How It Works</h2>
+                <p class="text-muted">Start trading smarter in just 3 simple steps</p>
+            </div>
+        </div>
+        
+        <div class="row">
+            <div class="col-md-4">
+                <div class="step">
+                    <div class="step-number">1</div>
+                    <h5>Create Account</h5>
+                    <p>Sign up in seconds with just your email and a secure password</p>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="step">
+                    <div class="step-number">2</div>
+                    <h5>Access Dashboard</h5>
+                    <p>Log in to view real-time stock scanner with live market data</p>
+                </div>
+            </div>
+            
+            <div class="col-md-4">
+                <div class="step">
+                    <div class="step-number">3</div>
+                    <h5>Start Trading</h5>
+                    <p>Make informed decisions using our trading signals and analytics</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Stats Section -->
+<section class="stats-section">
+    <div class="container">
+        <div class="row text-center">
+            <div class="col-md-3">
+                <div class="stat-box">
+                    <span class="stat-number">500+</span>
+                    <span class="stat-label">Stocks Tracked</span>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="stat-box">
+                    <span class="stat-number">98%</span>
+                    <span class="stat-label">Uptime</span>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="stat-box">
+                    <span class="stat-number">24/7</span>
+                    <span class="stat-label">Real-Time Updates</span>
+                </div>
+            </div>
+            
+            <div class="col-md-3">
+                <div class="stat-box">
+                    <span class="stat-number">1000+</span>
+                    <span class="stat-label">Active Users</span>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<!-- Final CTA Section -->
+{% if not current_user.is_authenticated %}
+<section>
+    <div class="container">
+        <div class="cta-section">
+            <div class="cta-section-content">
+                <h2>Ready to Start Trading Smarter?</h2>
+                <p>Join thousands of traders using Trading Scanner for better investment decisions</p>
+                <div class="cta-buttons">
+                    <a href="{{ url_for('auth.register') }}" class="btn btn-light">
+                        <i class="bi bi-person-plus"></i> Create Free Account
+                    </a>
+                    <a href="{{ url_for('auth.login') }}" class="btn btn-outline-light">
+                        <i class="bi bi-box-arrow-in-right"></i> Sign In
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,971 @@
+#!/usr/bin/env python3
+"""
+Forex Trading Bot – Portfolio Growth Strategy with 15-Pip Profit Taking
+=======================================================================
+"""
+
+import os
+import sys
+import time
+import json
+import pickle
+import warnings
+import numpy as np
+import pandas as pd
+from datetime import datetime, timedelta
+from collections import defaultdict
+from keras.models import load_model
+from sklearn.preprocessing import MinMaxScaler
+import oandapyV20
+import oandapyV20.endpoints.instruments as instruments
+import oandapyV20.endpoints.orders as orders
+import oandapyV20.endpoints.trades as trades
+import oandapyV20.endpoints.accounts as accounts
+from huggingface_hub import HfApi, hf_hub_download
+
+warnings.filterwarnings("ignore")
+
+# ============================================================
+# AUTHENTICATION
+# ============================================================
+
+HF_TOKEN = os.getenv("HF_TOKEN")
+OANDA_TOKEN = os.getenv("OANDA_API_TOKEN")
+
+
+
+if not HF_TOKEN or not OANDA_TOKEN:
+    raise RuntimeError("HF_TOKEN or OANDA_API_TOKEN not set")
+
+ACCOUNT_ID = os.getenv("OANDA_ACCOUNT_ID")
+if not ACCOUNT_ID:
+    raise RuntimeError("OANDA_ACCOUNT_ID not set")
+client = oandapyV20.API(access_token=OANDA_TOKEN)
+
+# ============================================================
+# CONFIGURATION
+# ============================================================
+
+INSTRUMENTS = ["EUR_USD", "GBP_USD", "AUD_USD", "USD_JPY"]
+GRANULARITY = "M30"
+SEQUENCE_LENGTH = 60
+FEATURE_COLUMNS = [
+    "adj_close", "RSI", "SMA_50", "EMA_50",
+    "BB_Mid", "BB_Upper", "BB_Lower"
+]
+MIN_TRADE_PIPS = 20
+CHECK_INTERVAL_MINUTES = 30
+BASE_UNITS = 5000
+
+HF_REPO_ID = "keeprich/forex-transformer-trading-pre-prod"
+
+INSTRUMENT_PRECISION = {
+    "EUR_USD": 5,
+    "GBP_USD": 5,
+    "AUD_USD": 5,
+    "USD_JPY": 3
+}
+
+INSTRUMENT_PIP = {
+    "EUR_USD": 0.0001,
+    "GBP_USD": 0.0001,
+    "AUD_USD": 0.0001,
+    "USD_JPY": 0.01
+}
+
+# ============================================================
+# PORTFOLIO CONFIGURATION
+# ============================================================
+
+MAX_TRADES_PER_INSTRUMENT = 2
+MAX_TOTAL_TRADES = 8
+PROFIT_CLOSE_THRESHOLD = 0.4  # Take profit at 40% of target
+LOSS_CLOSE_THRESHOLD = -1.2   # Cut loss at 120% of SL
+MIN_HOLD_TIME_MINUTES = 5
+MAX_POSITION_AGE_HOURS = 4
+
+# ============================================================
+# 15-PIP PROFIT TAKING CONFIGURATION
+# ============================================================
+
+TARGET_PIPS = 15  # Close trades with 15+ pips profit
+CHECK_15PIP_EVERY_CYCLES = 2  # Check for 15-pip profits every 2 cycles (every 60 minutes)
+
+# ============================================================
+# CORE FUNCTIONS
+# ============================================================
+
+def calculate_rsi(prices, period=14):
+    delta = prices.diff()
+    gain = delta.clip(lower=0).rolling(period).mean()
+    loss = -delta.clip(upper=0).rolling(period).mean()
+    rs = gain / loss
+    return 100 - (100 / (1 + rs))
+
+def calculate_sma(prices, window):
+    return prices.rolling(window).mean()
+
+def calculate_ema(prices, window):
+    return prices.ewm(span=window, adjust=False).mean()
+
+def calculate_bollinger_bands(prices, window=20):
+    sma = calculate_sma(prices, window)
+    std = prices.rolling(window).std()
+    return sma, sma + 2 * std, sma - 2 * std
+
+def fetch_oanda_data(instrument, count=500):
+    try:
+        params = {"granularity": GRANULARITY, "count": count}
+        endpoint = instruments.InstrumentsCandles(instrument=instrument, params=params)
+        client.request(endpoint)
+
+        records = []
+        for c in endpoint.response["candles"]:
+            records.append({
+                "time": c["time"],
+                "open": float(c["mid"]["o"]),
+                "high": float(c["mid"]["h"]),
+                "low": float(c["mid"]["l"]),
+                "close": float(c["mid"]["c"])
+            })
+
+        df = pd.DataFrame(records)
+        df["time"] = pd.to_datetime(df["time"])
+        df["adj_close"] = df[["open","high","low","close"]].mean(axis=1)
+        df.sort_values("time", inplace=True)
+        return df
+
+    except Exception as e:
+        print(f"❌ Error fetching OANDA data for {instrument}: {e}")
+        return pd.DataFrame()
+
+def load_instrument_model(instrument):
+    api = HfApi(token=HF_TOKEN)
+    files = api.list_repo_files(HF_REPO_ID)
+
+    prefix = f"runs/{instrument}/"
+    run_dirs = sorted(
+        {f.split("/")[2] for f in files if f.startswith(prefix) and f.count("/") >= 3}
+    )
+
+    if not run_dirs:
+        raise RuntimeError(f"No run folders found for {instrument}")
+
+    latest_run = run_dirs[-1]
+    base_path = f"runs/{instrument}/{latest_run}"
+
+    model_path = hf_hub_download(
+        repo_id=HF_REPO_ID,
+        filename=f"{base_path}/model.keras",
+        token=HF_TOKEN
+    )
+
+    scaler_path = hf_hub_download(
+        repo_id=HF_REPO_ID,
+        filename=f"{base_path}/scaler.pkl",
+        token=HF_TOKEN
+    )
+
+    model = load_model(model_path)
+    with open(scaler_path, "rb") as f:
+        scaler = pickle.load(f)
+
+    return model, scaler
+
+def prepare_sequence(df, scaler):
+    df["RSI"] = calculate_rsi(df["adj_close"])
+    df["SMA_50"] = calculate_sma(df["adj_close"], 50)
+    df["EMA_50"] = calculate_ema(df["adj_close"], 50)
+    df["BB_Mid"], df["BB_Upper"], df["BB_Lower"] = calculate_bollinger_bands(df["adj_close"])
+    df.dropna(inplace=True)
+
+    features = df[FEATURE_COLUMNS]
+    scaled = scaler.transform(features)
+    X = scaled[-SEQUENCE_LENGTH:]
+    return np.expand_dims(X, axis=0), df.iloc[-1]
+
+def predict_price(model, scaler, X):
+    pred_scaled = model.predict(X, verbose=0)[0][0]
+    dummy = np.zeros((1, len(FEATURE_COLUMNS)))
+    dummy[0, 0] = pred_scaled
+    return scaler.inverse_transform(dummy)[0, 0]
+
+def place_trade(instrument, direction, current_price, tp_price):
+    precision = INSTRUMENT_PRECISION[instrument]
+    pip = INSTRUMENT_PIP[instrument]
+
+    move = abs(tp_price - current_price)
+    sl_distance = move / 2
+
+    if direction == "BUY":
+        sl_price = current_price - sl_distance
+        units = BASE_UNITS
+    else:
+        sl_price = current_price + sl_distance
+        units = -BASE_UNITS
+
+    tp_price = round(tp_price, precision)
+    sl_price = round(sl_price, precision)
+
+    data = {
+        "order": {
+            "units": units,
+            "instrument": instrument,
+            "type": "MARKET",
+            "timeInForce": "FOK",
+            "positionFill": "DEFAULT",
+            "takeProfitOnFill": {"price": str(tp_price)},
+            "stopLossOnFill": {"price": str(sl_price)}
+        }
+    }
+
+    try:
+        endpoint = orders.OrderCreate(accountID=ACCOUNT_ID, data=data)
+        client.request(endpoint)
+        print(f"💰 OPEN {instrument} | {direction} | TP: {tp_price} | SL: {sl_price}")
+    except Exception as e:
+        print(f"❌ Error placing trade for {instrument}: {e}")
+
+
+# ============================================================
+# TRADE MANAGEMENT - FIXED VERSION
+# ============================================================
+
+def get_open_trades():
+    """Get all open trades with proper filtering."""
+    try:
+        endpoint = trades.OpenTrades(accountID=ACCOUNT_ID)
+        client.request(endpoint)
+        trades_list = endpoint.response.get('trades', [])
+
+        # Filter and validate trades
+        valid_trades = []
+        for trade in trades_list:
+            try:
+                # Check if trade is actually open
+                units = trade.get('currentUnits', '0')
+                if units not in ['0', 0] and trade.get('state') == 'OPEN':
+                    # Verify trade exists by checking ID
+                    trade_id = trade.get('id')
+                    if trade_id and trade_id.isdigit():
+                        valid_trades.append(trade)
+            except:
+                continue
+
+        return valid_trades
+    except Exception as e:
+        print(f"❌ Error fetching open trades: {e}")
+        return []
+
+def get_account_summary():
+    try:
+        endpoint = accounts.AccountSummary(accountID=ACCOUNT_ID)
+        client.request(endpoint)
+        return endpoint.response.get('account', {})
+    except Exception as e:
+        print(f"❌ Error fetching account summary: {e}")
+        return {}
+
+def get_current_price(instrument):
+    try:
+        df = fetch_oanda_data(instrument, count=2)
+        if not df.empty:
+            return float(df['adj_close'].iloc[-1])
+    except:
+        pass
+    return 0
+
+def calculate_trade_performance(trade):
+    """Calculate performance with better error handling."""
+    try:
+        instrument = trade['instrument']
+        current_price = get_current_price(instrument)
+        if current_price == 0:
+            return None
+
+        open_price = float(trade['price'])
+        units_str = trade.get('currentUnits', '0')
+
+        # Convert units to int safely
+        try:
+            units = int(units_str)
+        except:
+            units = 0
+
+        if units == 0 or instrument not in INSTRUMENT_PIP:
+            return None
+
+        pip_value = INSTRUMENT_PIP[instrument]
+
+        # Calculate P&L
+        if units > 0:  # Long
+            price_diff = current_price - open_price
+            unrealized_pips = price_diff / pip_value
+        else:  # Short
+            price_diff = open_price - current_price
+            unrealized_pips = price_diff / pip_value
+
+        # Get TP/SL
+        tp_order = trade.get('takeProfitOrder', {})
+        sl_order = trade.get('stopLossOrder', {})
+        tp_price = float(tp_order.get('price', 0))
+        sl_price = float(sl_order.get('price', 0))
+
+        # Calculate progress
+        progress = 0
+        if tp_price > 0:
+            if units > 0:  # Long
+                total_move = tp_price - open_price
+                if total_move != 0:
+                    progress = price_diff / total_move
+            else:  # Short
+                total_move = open_price - tp_price
+                if total_move != 0:
+                    progress = price_diff / total_move
+
+        is_profitable = unrealized_pips > 0
+
+        # Calculate age
+        open_time_str = trade.get('openTime', '')
+        if open_time_str:
+            try:
+                open_time = datetime.strptime(open_time_str.split('.')[0], '%Y-%m-%dT%H:%M:%S')
+                minutes_open = (datetime.utcnow() - open_time).total_seconds() / 60
+            except:
+                minutes_open = 0
+        else:
+            minutes_open = 0
+
+        return {
+            'trade_id': trade['id'],
+            'instrument': instrument,
+            'units': units,
+            'open_price': open_price,
+            'current_price': current_price,
+            'unrealized_pips': unrealized_pips,
+            'is_profitable': is_profitable,
+            'progress': progress,
+            'minutes_open': minutes_open,
+            'direction': 'LONG' if units > 0 else 'SHORT'
+        }
+
+    except Exception as e:
+        print(f"❌ Error calculating performance for trade {trade.get('id', 'unknown')}: {e}")
+        return None
+
+def close_trade(trade_id, instrument, reason=""):
+    """Close a trade with proper error handling."""
+    try:
+        # First verify the trade exists
+        try:
+            endpoint = trades.TradeDetails(accountID=ACCOUNT_ID, tradeID=trade_id)
+            client.request(endpoint)
+        except Exception as e:
+            if "TRADE_DOESNT_EXIST" in str(e):
+                print(f"  ⚠️ Trade {trade_id} doesn't exist, skipping")
+                return False
+            raise e
+
+        # Close the trade
+        data = {"units": "ALL"}
+        endpoint = trades.TradeClose(accountID=ACCOUNT_ID, tradeID=trade_id, data=data)
+        client.request(endpoint)
+
+        print(f"  🔻 CLOSED {instrument} trade {trade_id}: {reason}")
+        return True
+
+    except Exception as e:
+        if "TRADE_DOESNT_EXIST" in str(e):
+            print(f"  ⚠️ Trade {trade_id} already closed")
+            return False
+        else:
+            print(f"  ❌ Error closing trade {trade_id}: {e}")
+            return False
+
+
+# ============================================================
+# 15-PIP PROFIT TAKING FUNCTION (NEW)
+# ============================================================
+
+def calculate_pips_from_unrealized_pl(trade):
+    """Calculate pips from unrealized PL for any trade size."""
+    try:
+        unrealized_pl = float(trade.get('unrealizedPL', '0'))
+        units = abs(int(trade.get('currentUnits', '0')))
+        
+        if units == 0:
+            return 0
+        
+        # Universal pip calculation: pips = (unrealized_pl / units) × 10,000
+        # This works for any trade size and any instrument
+        pips = (unrealized_pl / units) * 10000
+        return round(pips, 1)
+        
+    except Exception as e:
+        print(f"⚠️ Could not calculate pips: {e}")
+        return 0
+
+def close_trades_with_15pips_profit():
+    """Check portfolio and close trades with 15+ pips profit."""
+    print(f"\n🎯 CHECKING FOR 15+ PIP PROFITS...")
+    
+    open_trades = get_open_trades()
+    if not open_trades:
+        print("  No open trades to check")
+        return 0
+    
+    closed = 0
+    for trade in open_trades:
+        if trade.get('state') != 'OPEN':
+            continue
+            
+        trade_id = trade['id']
+        instrument = trade['instrument']
+        units = int(trade.get('currentUnits', '0'))
+        direction = "BUY" if units > 0 else "SELL"
+        
+        # Calculate profit in pips
+        profit_pips = calculate_pips_from_unrealized_pl(trade)
+        profit_usd = float(trade.get('unrealizedPL', '0'))
+        
+        # Only check profitable trades
+        if profit_pips <= 0:
+            continue
+            
+        # Check if trade has been open long enough
+        open_time_str = trade.get('openTime', '')
+        minutes_open = 0
+        if open_time_str:
+            try:
+                open_time = datetime.strptime(open_time_str.split('.')[0], '%Y-%m-%dT%H:%M:%S')
+                minutes_open = (datetime.utcnow() - open_time).total_seconds() / 60
+            except:
+                minutes_open = 0
+        
+        print(f"  {instrument} {direction}: ${profit_usd:+.2f} ({profit_pips:+.1f} pips), {minutes_open:.0f} min")
+        
+        # Close if making 15+ pips profit AND trade is mature enough
+        if profit_pips >= TARGET_PIPS and minutes_open >= MIN_HOLD_TIME_MINUTES:
+            print(f"    ✅ Closing 15+ pip profit (+{profit_pips:.1f} pips ≥ {TARGET_PIPS} pips)")
+            if close_trade(trade_id, instrument, f"15+ pip profit ({profit_pips:.1f}p)"):
+                closed += 1
+        else:
+            if profit_pips >= TARGET_PIPS:
+                print(f"    ⏸️ Would close but too new ({minutes_open:.0f} < {MIN_HOLD_TIME_MINUTES} min)")
+            else:
+                print(f"    ⏸️ Holding (+{profit_pips:.1f} pips < {TARGET_PIPS} pips)")
+    
+    if closed > 0:
+        print(f"\n💰 Closed {closed} trades at 15+ pips profit")
+    
+    return closed
+
+
+
+# ============================================================
+# FIXED POSITION LIMIT ENFORCEMENT
+# ============================================================
+
+def enforce_position_limits_intelligently():
+    """
+    Enforce position limits with portfolio growth strategy:
+    - Close HIGHEST profits when reducing positions
+    - Close SMALLEST losses when reducing positions
+    """
+    print("\n🔍 ENFORCING POSITION LIMITS...")
+
+    open_trades = get_open_trades()
+    if not open_trades:
+        print("  No trades to check")
+        return 0
+
+    # Group trades by instrument
+    trades_by_instrument = defaultdict(list)
+    for trade in open_trades:
+        trades_by_instrument[trade['instrument']].append(trade)
+
+    closed_count = 0
+
+    # 1. First fix per-instrument limits
+    print("  Fixing per-instrument limits:")
+    for instrument, inst_trades in trades_by_instrument.items():
+        current_count = len(inst_trades)
+
+        if current_count > MAX_TRADES_PER_INSTRUMENT:
+            print(f"  ❌ {instrument}: {current_count} trades (max: {MAX_TRADES_PER_INSTRUMENT})")
+
+            # Calculate performance for sorting
+            performances = []
+            for trade in inst_trades:
+                perf = calculate_trade_performance(trade)
+                if perf:
+                    performances.append(perf)
+
+            if not performances:
+                continue
+
+            # STRATEGY: Sort by portfolio growth logic
+            # Separate profitable and losing trades
+            profitable = [p for p in performances if p['is_profitable']]
+            losing = [p for p in performances if not p['is_profitable']]
+
+            # Sort profitable: HIGHEST profit first (close biggest winners)
+            profitable.sort(key=lambda x: x['unrealized_pips'], reverse=True)
+
+            # Sort losing: SMALLEST loss first (close smallest losers)
+            losing.sort(key=lambda x: x['unrealized_pips'], reverse=False)  # Least negative first
+
+            # Combine for closing: biggest winners + smallest losers
+            to_close = []
+
+            # Add biggest winners first
+            for perf in profitable:
+                to_close.append((perf, 'profit'))
+
+            # Add smallest losers next
+            for perf in losing:
+                to_close.append((perf, 'loss'))
+
+            # Close excess trades
+            excess = current_count - MAX_TRADES_PER_INSTRUMENT
+            print(f"    Need to close {excess} trades")
+
+            closed_this_instrument = 0
+            for i, (perf, trade_type) in enumerate(to_close):
+                if closed_this_instrument >= excess:
+                    break
+
+                if trade_type == 'profit':
+                    reason = f"Taking profit ({perf['unrealized_pips']:+.1f}p) to reduce position"
+                else:
+                    reason = f"Cutting smallest loss ({perf['unrealized_pips']:+.1f}p) to reduce position"
+
+                if close_trade(perf['trade_id'], instrument, reason):
+                    closed_count += 1
+                    closed_this_instrument += 1
+        else:
+            print(f"  ✅ {instrument}: {current_count}/{MAX_TRADES_PER_INSTRUMENT}")
+
+    # Refresh trades after closing
+    if closed_count > 0:
+        time.sleep(1)  # Wait for OANDA to process
+        open_trades = get_open_trades()
+        trades_by_instrument = defaultdict(list)
+        for trade in open_trades:
+            trades_by_instrument[trade['instrument']].append(trade)
+
+    # 2. Check total limits
+    total_trades = len(open_trades)
+    if total_trades > MAX_TOTAL_TRADES:
+        print(f"\n  ❌ TOTAL: {total_trades} trades (max: {MAX_TOTAL_TRADES})")
+
+        # Get all performances
+        all_performances = []
+        for instrument, inst_trades in trades_by_instrument.items():
+            for trade in inst_trades:
+                perf = calculate_trade_performance(trade)
+                if perf:
+                    all_performances.append((perf, instrument))
+
+        if all_performances:
+            # Apply same strategy across all instruments
+            profitable = [(p, i) for p, i in all_performances if p['is_profitable']]
+            losing = [(p, i) for p, i in all_performances if not p['is_profitable']]
+
+            # Sort by strategy
+            profitable.sort(key=lambda x: x[0]['unrealized_pips'], reverse=True)
+            losing.sort(key=lambda x: x[0]['unrealized_pips'], reverse=False)
+
+            # Combine for closing
+            to_close = []
+            for perf, inst in profitable:
+                to_close.append((perf, inst, 'profit'))
+            for perf, inst in losing:
+                to_close.append((perf, inst, 'loss'))
+
+            # Close excess
+            excess = total_trades - MAX_TOTAL_TRADES
+            print(f"    Need to close {excess} trades total")
+
+            closed_total = 0
+            for i, (perf, instrument, trade_type) in enumerate(to_close):
+                if closed_total >= excess:
+                    break
+
+                if trade_type == 'profit':
+                    reason = f"Taking profit ({perf['unrealized_pips']:+.1f}p) - total limit"
+                else:
+                    reason = f"Cutting smallest loss ({perf['unrealized_pips']:+.1f}p) - total limit"
+
+                if close_trade(perf['trade_id'], instrument, reason):
+                    closed_count += 1
+                    closed_total += 1
+    else:
+        print(f"\n  ✅ TOTAL: {total_trades}/{MAX_TOTAL_TRADES}")
+
+    if closed_count > 0:
+        print(f"\n  🔨 Closed {closed_count} trades to enforce limits")
+
+    return closed_count
+# ============================================================
+# TRADING SIGNAL GENERATION
+# ============================================================
+
+def trade_instrument(instrument):
+    try:
+        model, scaler = load_instrument_model(instrument)
+        df = fetch_oanda_data(instrument)
+        if df.empty:
+            return None
+
+        X, last_row = prepare_sequence(df, scaler)
+        current_price = last_row["adj_close"]
+        predicted_price = predict_price(model, scaler, X)
+
+        multiplier = 10000 if "JPY" not in instrument else 100
+        move_pips = abs(predicted_price - current_price) * multiplier
+        direction = "BUY" if predicted_price > current_price else "SELL"
+        valid_signal = move_pips >= MIN_TRADE_PIPS
+
+        return {
+            "instrument": instrument,
+            "current": round(current_price, 5),
+            "predicted": round(predicted_price, 5),
+            "pips": round(move_pips, 1),
+            "direction": direction,
+            "valid_signal": valid_signal
+        }
+
+    except Exception as e:
+        print(f"❌ Error trading {instrument}: {e}")
+        return None
+
+
+
+# ============================================================
+# INTELLIGENT TRADE MANAGEMENT
+# ============================================================
+
+def assess_trade_with_model(trade_performance):
+    try:
+        instrument = trade_performance['instrument']
+        current_price = trade_performance['current_price']
+
+        model, scaler = load_instrument_model(instrument)
+        df = fetch_oanda_data(instrument, count=120)
+
+        if df.empty or len(df) < SEQUENCE_LENGTH:
+            return 0.5, current_price, True, 'HOLD'
+
+        X, last_row = prepare_sequence(df, scaler)
+        predicted_price = predict_price(model, scaler, X)
+
+        # Simple confidence calculation
+        confidences = []
+        for seq_len in [55, 60, 65]:
+            try:
+                if len(df) >= seq_len:
+                    X_sub, _ = prepare_sequence(df.tail(seq_len), scaler)
+                    pred_sub = predict_price(model, scaler, X_sub)
+                    diff = abs(pred_sub - predicted_price) / current_price
+                    confidences.append(max(0, 1 - diff * 10))
+            except:
+                pass
+
+        avg_confidence = np.mean(confidences) if confidences else 0.5
+
+        model_direction = 'BUY' if predicted_price > current_price else 'SELL'
+        current_direction = trade_performance['direction']
+
+        should_keep = True
+        if model_direction != current_direction and avg_confidence >= 0.6:
+            should_keep = False
+
+        return avg_confidence, predicted_price, should_keep, model_direction
+
+    except Exception as e:
+        return 0.5, trade_performance['current_price'], True, 'HOLD'
+
+def manage_trades_for_growth():
+    """
+    Manage trades with portfolio growth focus:
+    - Take profits from BIGGEST winners at 40% target
+    - Cut losses from SMALLEST losers at 120% SL
+    - Use models to predict reversals
+    """
+    print(f"\n📈 MANAGING TRADES FOR GROWTH...")
+
+    open_trades = get_open_trades()
+    if not open_trades:
+        print("  No trades to manage")
+        return
+
+    # Calculate performances
+    performances = []
+    for trade in open_trades:
+        perf = calculate_trade_performance(trade)
+        if perf and perf['minutes_open'] >= MIN_HOLD_TIME_MINUTES:
+            performances.append(perf)
+
+    if not performances:
+        print("  No mature trades to manage")
+        return
+
+    # Separate profitable and losing trades
+    profitable = [p for p in performances if p['is_profitable']]
+    losing = [p for p in performances if not p['is_profitable']]
+
+    print(f"  📊 {len(profitable)} profitable, {len(losing)} losing trades")
+
+    decisions_made = 0
+
+    # 1. Process PROFITABLE trades (take profits from biggest winners)
+    if profitable:
+        # Sort by profit: BIGGEST winners first
+        profitable.sort(key=lambda x: x['unrealized_pips'], reverse=True)
+
+        for perf in profitable:
+            try:
+                # Check profit target
+                if perf['progress'] >= PROFIT_CLOSE_THRESHOLD:
+                    # Take profit from biggest winners
+                    reason = f"Taking profit from winner ({perf['unrealized_pips']:+.1f}p at {perf['progress']*100:.0f}%)"
+                    if close_trade(perf['trade_id'], perf['instrument'], reason):
+                        decisions_made += 1
+                        break  # Only close one big winner per cycle
+
+                # Check if trade is too old but profitable
+                elif perf['minutes_open'] / 60 >= MAX_POSITION_AGE_HOURS:
+                    if perf['unrealized_pips'] > 5:  # Only if meaningful profit
+                        reason = f"Closing aged profitable trade ({perf['unrealized_pips']:+.1f}p)"
+                        if close_trade(perf['trade_id'], perf['instrument'], reason):
+                            decisions_made += 1
+                            break
+
+            except Exception as e:
+                print(f"  ⚠️ Error managing profitable trade: {e}")
+                continue
+
+    # 2. Process LOSING trades (cut losses from smallest losers)
+    if losing and decisions_made == 0:  # Only if we didn't close a profitable trade
+        # Sort by loss: SMALLEST losers first (least negative)
+        losing.sort(key=lambda x: x['unrealized_pips'], reverse=False)
+
+        for perf in losing:
+            try:
+                # Check loss extension
+                if perf['progress'] <= LOSS_CLOSE_THRESHOLD:
+                    reason = f"Cutting smallest loss ({perf['unrealized_pips']:+.1f}p at {perf['progress']*100:.0f}%)"
+                    if close_trade(perf['trade_id'], perf['instrument'], reason):
+                        decisions_made += 1
+                        break
+
+                # Check if trade is too old
+                elif perf['minutes_open'] / 60 >= MAX_POSITION_AGE_HOURS:
+                    reason = f"Closing aged losing trade ({perf['unrealized_pips']:+.1f}p)"
+                    if close_trade(perf['trade_id'], perf['instrument'], reason):
+                        decisions_made += 1
+                        break
+
+            except Exception as e:
+                print(f"  ⚠️ Error managing losing trade: {e}")
+                continue
+
+    if decisions_made > 0:
+        print(f"  📋 Made {decisions_made} growth-focused decisions")
+
+# ============================================================
+# PORTFOLIO SUMMARY
+# ============================================================
+
+def print_portfolio_summary():
+    """Print portfolio summary."""
+    open_trades = get_open_trades()
+    account = get_account_summary()
+
+    print(f"\n📊 PORTFOLIO SUMMARY")
+    print("=" * 70)
+
+    # Account info
+    if account:
+        balance = float(account.get('balance', 0))
+        unrealized = float(account.get('unrealizedPL', 0))
+        margin_used = float(account.get('marginUsed', 0))
+        margin_avail = float(account.get('marginAvailable', 0))
+
+        print(f"💰 ACCOUNT")
+        print(f"  Balance: ${balance:.2f}")
+        print(f"  Unrealized P&L: ${unrealized:+.2f}")
+        print(f"  Margin Used: ${margin_used:.2f}")
+        print(f"  Margin Available: ${margin_avail:.2f}")
+
+    # Open trades
+    if open_trades:
+        print(f"\n📈 OPEN TRADES ({len(open_trades)} total)")
+
+        trades_by_instrument = defaultdict(list)
+        total_pips = 0
+
+        for trade in open_trades:
+            perf = calculate_trade_performance(trade)
+            if perf:
+                trades_by_instrument[perf['instrument']].append(perf)
+                total_pips += perf['unrealized_pips']
+
+        # Print by instrument
+        for instrument in INSTRUMENTS:
+            if instrument in trades_by_instrument:
+                inst_trades = trades_by_instrument[instrument]
+                inst_pips = sum(t['unrealized_pips'] for t in inst_trades)
+
+                profitable = [t for t in inst_trades if t['is_profitable']]
+                losing = [t for t in inst_trades if not t['is_profitable']]
+
+                print(f"\n  {instrument}: {len(inst_trades)} trades")
+                print(f"    P&L: {inst_pips:+.1f} pips")
+                print(f"    {len(profitable)} profitable, {len(losing)} losing")
+
+        print(f"\n  📊 TOTAL: {total_pips:+.1f} pips")
+
+        # Position limits
+        print(f"\n🔒 POSITION LIMITS")
+        for instrument in INSTRUMENTS:
+            count = len(trades_by_instrument.get(instrument, []))
+            if count > MAX_TRADES_PER_INSTRUMENT:
+                print(f"  ❌ {instrument}: {count}/{MAX_TRADES_PER_INSTRUMENT}")
+            else:
+                print(f"  ✅ {instrument}: {count}/{MAX_TRADES_PER_INSTRUMENT}")
+
+        total_count = len(open_trades)
+        if total_count > MAX_TOTAL_TRADES:
+            print(f"  ❌ TOTAL: {total_count}/{MAX_TOTAL_TRADES}")
+        else:
+            print(f"  ✅ TOTAL: {total_count}/{MAX_TOTAL_TRADES}")
+    else:
+        print("\n📭 No open trades")
+
+    print("=" * 70)
+
+
+
+# ============================================================
+# MAIN TRADING LOOP
+# ============================================================
+
+def main_trading_loop():
+    """Main trading loop."""
+    cycle = 0
+
+    while True:
+        try:
+            current_time = datetime.utcnow()
+            cycle += 1
+
+            print(f"\n{'='*60}")
+            print(f"🔁 CYCLE {cycle} - {current_time.strftime('%Y-%m-%d %H:%M:%S')}")
+            print(f"{'='*60}")
+
+            # STEP 1: Enforce position limits FIRST
+            enforce_position_limits_intelligently()
+
+            # STEP 2: Portfolio summary
+            print_portfolio_summary()
+
+            # STEP 3: NEW - Check for 15+ pip profits (every 2 cycles = every 60 minutes)
+            if cycle % CHECK_15PIP_EVERY_CYCLES == 0:
+                close_trades_with_15pips_profit()
+
+            # STEP 4: Intelligent trade management
+            if cycle % 2 == 0:  # Every 60 minutes
+                manage_trades_for_growth()
+
+            # STEP 5: Get trading signals
+            print("\n📡 GETTING TRADING SIGNALS...")
+            signals = []
+            for instrument in INSTRUMENTS:
+                signal = trade_instrument(instrument)
+                if signal:
+                    signals.append(signal)
+
+            if signals:
+                df_signals = pd.DataFrame(signals)
+                print("\n🎯 TRADING SIGNALS:")
+                print(df_signals.to_string(index=False))
+
+                # Check current positions
+                open_trades = get_open_trades()
+                trades_by_instrument = defaultdict(int)
+                for trade in open_trades:
+                    trades_by_instrument[trade['instrument']] += 1
+
+                # Execute signals
+                executed = 0
+                for _, signal in df_signals[df_signals["valid_signal"]].iterrows():
+                    instrument = signal["instrument"]
+                    current_count = trades_by_instrument[instrument]
+                    total_count = len(open_trades)
+
+                    # Check limits
+                    if current_count >= MAX_TRADES_PER_INSTRUMENT:
+                        print(f"  ⚠️ Skipping {instrument}: At limit ({current_count}/{MAX_TRADES_PER_INSTRUMENT})")
+                    elif total_count >= MAX_TOTAL_TRADES:
+                        print(f"  ⚠️ Skipping {instrument}: Total at limit ({total_count}/{MAX_TOTAL_TRADES})")
+                    else:
+                        # Only trade strong signals
+                        if signal['pips'] >= MIN_TRADE_PIPS * 1.5:
+                            print(f"  🚀 Placing {signal['direction']} trade for {instrument}")
+                            place_trade(
+                                signal["instrument"],
+                                signal["direction"],
+                                signal["current"],
+                                signal["predicted"]
+                            )
+                            executed += 1
+                        else:
+                            print(f"  ⏸️ Signal too weak for {instrument}: {signal['pips']} pips")
+
+                if executed > 0:
+                    print(f"\n✅ Executed {executed} trades")
+                else:
+                    print(f"\n⏸️ No trades placed")
+            else:
+                print("\n📭 No valid signals")
+
+            # Wait for next cycle
+            wait_time = CHECK_INTERVAL_MINUTES * 60
+            print(f"\n⏳ Next cycle in {CHECK_INTERVAL_MINUTES} minutes...")
+            time.sleep(wait_time)
+
+        except KeyboardInterrupt:
+            print("\n\n🛑 Bot stopped manually")
+            print_portfolio_summary()
+            break
+
+        except Exception as e:
+            print(f"\n❌ Unexpected error: {e}")
+            import traceback
+            traceback.print_exc()
+            print("⏳ Retrying in 5 minutes...")
+            time.sleep(300)
+
+
+
+# ============================================================
+# START THE BOT
+# ============================================================
+
+if __name__ == "__main__":
+    print(f"\n🚀 Starting Portfolio Growth Trading Bot with 15-Pip Profit Taking")
+    print(f"📈 Instruments: {', '.join(INSTRUMENTS)}")
+    print(f"⏰ Check interval: {CHECK_INTERVAL_MINUTES} minutes")
+    print(f"🎯 Max trades per instrument: {MAX_TRADES_PER_INSTRUMENT}")
+    print(f"🧮 Max total trades: {MAX_TOTAL_TRADES}")
+    print(f"\n💰 Profit Strategies:")
+    print(f"  • Close BIGGEST winners at {PROFIT_CLOSE_THRESHOLD*100:.0f}% of target")
+    print(f"  • Close ALL trades at {TARGET_PIPS}+ pips profit (every {CHECK_15PIP_EVERY_CYCLES} cycles)")
+    print(f"\n📉 Loss strategy:")
+    print(f"  • Close SMALLEST losers at {abs(LOSS_CLOSE_THRESHOLD)*100:.0f}% of SL")
+    print(f"{'='*60}")
+
+    # Start trading
+    main_trading_loop()

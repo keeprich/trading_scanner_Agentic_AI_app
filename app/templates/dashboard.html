@@ -1,0 +1,1582 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Trading Scanner{% endblock %}
+
+{% block extra_css %}
+<style>
+    .stat-card {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        border-radius: 12px;
+        padding: 1.5rem;
+        margin-bottom: 1.5rem;
+        text-align: center;
+    }
+    
+    .stat-card h6 {
+        font-weight: 500;
+        opacity: 0.9;
+    }
+    
+    .stat-card h3 {
+        font-weight: 700;
+        font-size: 2rem;
+    }
+
+    .stat-card.filterable {
+        cursor: pointer;
+        user-select: none;
+        transition: transform 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .stat-card.filterable:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 10px 22px rgba(15, 23, 42, 0.2);
+    }
+
+    .stat-card.filter-active {
+        outline: 2px solid rgba(255, 255, 255, 0.92);
+        box-shadow: 0 0 0 2px rgba(10, 10, 10, 0.15), 0 10px 24px rgba(15, 23, 42, 0.25);
+    }
+    
+    .stock-row {
+        padding: 1.5rem;
+        border-bottom: 1px solid #eee;
+        transition: background-color 0.2s ease;
+    }
+    
+    .stock-row:hover {
+        background-color: #f8f9fa;
+    }
+    
+    .stock-symbol {
+        font-weight: 700;
+        font-size: 1.1rem;
+        color: var(--primary-color);
+    }
+    
+    .price-up {
+        color: var(--success-color);
+        font-weight: 500;
+    }
+    
+    .price-down {
+        color: var(--danger-color);
+        font-weight: 500;
+    }
+    
+    .loading {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 300px;
+    }
+    
+    .spinner-border {
+        color: var(--primary-color);
+    }
+    
+    table {
+        margin-bottom: 0;
+    }
+    
+    .table-header {
+        background-color: #f5f5f5;
+        font-weight: 600;
+        color: var(--secondary-color);
+    }
+
+    .market-status {
+        border-radius: 12px;
+        padding: 0.85rem 1rem;
+        display: flex;
+        justify-content: space-between;
+        align-items: center;
+        gap: 0.75rem;
+        font-weight: 600;
+    }
+
+    .market-open {
+        background: #dff5e8;
+        color: #0b6b3a;
+        border: 1px solid #bde7cf;
+    }
+
+    .market-closed {
+        background: #fff3cd;
+        color: #7a5a00;
+        border: 1px solid #ffe69c;
+    }
+
+    .status-meta {
+        font-size: 0.9rem;
+        font-weight: 500;
+        opacity: 0.9;
+    }
+
+    .model-badge {
+        display: inline-block;
+        margin-left: 0.6rem;
+        padding: 0.2rem 0.55rem;
+        border-radius: 999px;
+        font-size: 0.76rem;
+        font-weight: 700;
+        letter-spacing: 0.02em;
+        vertical-align: middle;
+    }
+
+    .model-active {
+        color: #0b6b3a;
+        background: #dff5e8;
+        border: 1px solid #bde7cf;
+    }
+
+    .model-inactive {
+        color: #7a5a00;
+        background: #fff3cd;
+        border: 1px solid #ffe69c;
+    }
+
+        .decision-badge {
+            font-size: 0.85rem;
+            padding: 0.4rem 0.65rem;
+            border-radius: 999px;
+            font-weight: 700;
+        }
+
+        .meta-label {
+            font-size: 0.82rem;
+            color: #6c757d;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .source-item {
+            padding: 0.55rem 0;
+            border-bottom: 1px solid #eceff4;
+        }
+
+        .source-item:last-child {
+            border-bottom: none;
+        }
+
+        .account-profile-modal .modal-content {
+            border: 0;
+            border-radius: 14px;
+            overflow: hidden;
+            box-shadow: 0 24px 50px rgba(15, 23, 42, 0.32);
+        }
+
+        .account-profile-modal .modal-header {
+            background: linear-gradient(120deg, #0f4c81 0%, #1f6fb2 60%, #4aa0d8 100%);
+            color: #ffffff;
+            border-bottom: 0;
+            padding: 0.95rem 1.1rem;
+        }
+
+        .account-profile-modal .modal-title {
+            font-weight: 700;
+            letter-spacing: 0.01em;
+        }
+
+        .account-profile-modal .btn-close {
+            filter: invert(1) brightness(2);
+            opacity: 0.9;
+        }
+
+        .account-profile-modal .modal-body {
+            background: linear-gradient(180deg, #f4f8fc 0%, #ffffff 28%);
+            padding: 1rem;
+        }
+
+        .profile-section {
+            background: #ffffff;
+            border: 1px solid #deebf7;
+            border-radius: 12px;
+            padding: 0.9rem;
+            box-shadow: 0 8px 20px rgba(15, 76, 129, 0.08);
+            margin-bottom: 0.95rem;
+        }
+
+        .profile-section:last-child {
+            margin-bottom: 0;
+        }
+
+        .account-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+            gap: 0.75rem;
+        }
+
+        .account-kpi {
+            background: #f8fbff;
+            border: 1px solid #dbe8f5;
+            border-radius: 10px;
+            padding: 0.7rem 0.75rem;
+            transition: transform 0.18s ease, box-shadow 0.18s ease;
+        }
+
+        .account-kpi:hover {
+            transform: translateY(-1px);
+            box-shadow: 0 8px 16px rgba(31, 111, 178, 0.14);
+        }
+
+        .account-kpi .kpi-label {
+            font-size: 0.75rem;
+            color: #5f7285;
+            text-transform: uppercase;
+            letter-spacing: 0.045em;
+            font-weight: 600;
+        }
+
+        .account-kpi .kpi-value {
+            font-size: 1.04rem;
+            font-weight: 700;
+            color: #13263a;
+            margin-top: 0.2rem;
+            word-break: break-word;
+            line-height: 1.2;
+        }
+
+        .trades-table-wrap {
+            max-height: 320px;
+            overflow: auto;
+            border: 1px solid #dbe8f5;
+            border-radius: 10px;
+            background: #ffffff;
+        }
+
+        .trades-table-wrap .table thead th {
+            position: sticky;
+            top: 0;
+            z-index: 1;
+            background: #ebf3fb;
+            color: #274764;
+            border-bottom: 1px solid #c8dff4;
+            font-size: 0.79rem;
+            text-transform: uppercase;
+            letter-spacing: 0.04em;
+            white-space: nowrap;
+        }
+
+        .trades-table-wrap .table tbody td {
+            vertical-align: middle;
+            color: #1f2d3d;
+            white-space: nowrap;
+        }
+
+        .trades-table-wrap .table tbody tr:hover {
+            background: #f4f9ff;
+        }
+
+        .trades-empty {
+            color: #5f7285;
+            font-size: 0.92rem;
+            padding: 0.75rem;
+            background: #f8fbff;
+            border: 1px dashed #c6daed;
+            border-radius: 8px;
+        }
+
+        #acctId {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace;
+            font-size: 0.96rem;
+        }
+
+        .pnl-positive {
+            color: #198754;
+            font-weight: 700;
+        }
+
+        .pnl-negative {
+            color: #dc3545;
+            font-weight: 700;
+        }
+
+        .pnl-neutral {
+            color: #6c757d;
+            font-weight: 700;
+        }
+
+        .trade-confirm-meta {
+            background: #f7fafc;
+            border: 1px solid #e3ebf4;
+            border-radius: 10px;
+            padding: 0.75rem;
+        }
+
+        .trade-confirm-meta .meta-row {
+            display: flex;
+            justify-content: space-between;
+            gap: 0.75rem;
+            font-size: 0.92rem;
+            padding: 0.2rem 0;
+        }
+
+        .trade-confirm-meta .meta-row strong {
+            color: #1f2d3d;
+        }
+
+        #tradeComputedUnits {
+            font-weight: 700;
+            color: #1f6fb2;
+        }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row mb-3">
+    <div class="col-md-12">
+        <div id="marketStatus" class="market-status market-closed">
+            <span>
+                <span id="marketStatusLabel">Checking market status...</span>
+                <span id="modelStatusBadge" class="model-badge model-inactive">MODEL INACTIVE</span>
+            </span>
+            <span id="marketStatusMeta" class="status-meta"></span>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-12">
+        <h1 class="display-5 text-white mb-4">
+            <i class="bi bi-speedometer2"></i> Trading Scanner Dashboard
+        </h1>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-3">
+        <div class="stat-card filterable" id="totalScannedCard" onclick="setSignalFilter('ALL')" title="Show all predictions">
+            <h6>Total Pairs Scanned</h6>
+            <h3 id="totalScanned">0</h3>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card filterable" id="buySignalsCard" onclick="setSignalFilter('BUY')" title="Show only BUY predictions">
+            <h6>Buy Signals</h6>
+            <h3 id="buySignals" style="color: #4caf50;">0</h3>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card filterable" id="sellSignalsCard" onclick="setSignalFilter('SELL')" title="Show only SELL predictions">
+            <h6>Sell Signals</h6>
+            <h3 id="sellSignals" style="color: #f44336;">0</h3>
+        </div>
+    </div>
+    <div class="col-md-3">
+        <div class="stat-card filterable" id="holdSignalsCard" onclick="setSignalFilter('HOLD')" title="Show only HOLD predictions">
+            <h6>Hold Signals</h6>
+            <h3 id="holdSignals" style="color: #ff9800;">0</h3>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-md-12">
+        <div class="card">
+            <div class="card-header bg-light border-bottom d-flex justify-content-between align-items-center">
+                <h5 class="card-title mb-0">
+                    <i class="bi bi-list-ul"></i> Real-Time OANDA Scanner
+                </h5>
+                <button class="btn btn-sm btn-outline-secondary" onclick="openAccountProfile()">
+                    <i class="bi bi-person-badge"></i> Account Profile
+                </button>
+            </div>
+            <div class="card-body p-0">
+                <div class="loading" id="loading">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+                <table class="table table-hover mb-0" id="scannerTable" style="display: none;">
+                    <thead class="table-header">
+                        <tr>
+                            <th>Symbol</th>
+                            <th>Price</th>
+                            <th>Change</th>
+                            <th>Predicted Signal</th>
+                            <th>SL</th>
+                            <th>TP</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tableBody">
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="symbolViewModal" tabindex="-1" aria-labelledby="symbolViewModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="symbolViewModalLabel">Instrument View</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body" id="symbolViewModalBody">
+                <div id="symbolViewLoading" class="text-center py-4 d-none">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+                <div id="symbolViewError" class="alert alert-danger d-none"></div>
+                <div id="symbolViewContent" class="d-none">
+                    <div class="mb-3">
+                        <div class="meta-label">Final Decision</div>
+                        <div class="d-flex align-items-center gap-2 mt-1">
+                            <span id="decisionDirectionBadge" class="decision-badge bg-secondary text-white">HOLD</span>
+                            <span id="decisionScoreText" class="text-muted"></span>
+                        </div>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="meta-label">Why This Direction</div>
+                        <ul id="decisionReasons" class="mb-0"></ul>
+                    </div>
+
+                    <hr>
+
+                    <div class="mb-3">
+                        <div class="meta-label">Technical Agent</div>
+                        <p id="technicalSummary" class="mb-1"></p>
+                    </div>
+
+                    <div class="mb-3">
+                        <div class="meta-label">Fundamental Analysis Agent</div>
+                        <p id="fundamentalSummary" class="mb-1"></p>
+                        <p class="mb-1"><strong>Sentiment:</strong> <span id="sentimentLabel">N/A</span> (<span id="sentimentScore">0.00</span>)</p>
+                    </div>
+
+                    <div>
+                        <div class="meta-label">Web Search Sources</div>
+                        <div id="sourceList"></div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer" id="symbolViewModalFooter" style="display:none;">
+                <span id="modalTradeInfo" class="text-muted me-auto small"></span>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-primary" id="modalTradeBtn" onclick="executeModalTrade()">Place Trade</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade account-profile-modal" id="accountProfileModal" tabindex="-1" aria-labelledby="accountProfileModalLabel" aria-hidden="true">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="accountProfileModalLabel">OANDA Account Profile</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="accountProfileLoading" class="text-center py-4 d-none">
+                    <div class="spinner-border" role="status">
+                        <span class="visually-hidden">Loading...</span>
+                    </div>
+                </div>
+                <div id="accountProfileError" class="alert alert-danger d-none"></div>
+                <div id="accountProfileContent" class="d-none">
+                    <div class="profile-section">
+                        <div class="meta-label">Account Summary</div>
+                        <div class="account-grid mt-2">
+                            <div class="account-kpi"><div class="kpi-label">Account ID</div><div class="kpi-value" id="acctId">N/A</div></div>
+                            <div class="account-kpi"><div class="kpi-label">Environment</div><div class="kpi-value" id="acctEnv">N/A</div></div>
+                            <div class="account-kpi"><div class="kpi-label">Currency</div><div class="kpi-value" id="acctCcy">N/A</div></div>
+                            <div class="account-kpi"><div class="kpi-label">Balance</div><div class="kpi-value" id="acctBalance">N/A</div></div>
+                            <div class="account-kpi"><div class="kpi-label">NAV</div><div class="kpi-value" id="acctNav">N/A</div></div>
+                            <div class="account-kpi"><div class="kpi-label">Unrealized P/L</div><div class="kpi-value" id="acctUpl">N/A</div></div>
+                            <div class="account-kpi"><div class="kpi-label">Margin Used</div><div class="kpi-value" id="acctMarginUsed">N/A</div></div>
+                            <div class="account-kpi"><div class="kpi-label">Margin Available</div><div class="kpi-value" id="acctMarginAvail">N/A</div></div>
+                            <div class="account-kpi"><div class="kpi-label">Open Trades</div><div class="kpi-value" id="acctOpenTrades">0</div></div>
+                        </div>
+                    </div>
+                    <div class="profile-section">
+                        <div class="meta-label">Open Trades</div>
+                        <div id="accountOpenTradesEmpty" class="trades-empty mt-2 d-none">No open trades.</div>
+                        <div class="trades-table-wrap mt-2 d-none" id="accountOpenTradesWrap">
+                            <table class="table table-sm table-striped mb-0">
+                                <thead class="table-light">
+                                    <tr>
+                                        <th>ID</th>
+                                        <th>Instrument</th>
+                                        <th>Units</th>
+                                        <th>Price</th>
+                                        <th>Unrealized P/L</th>
+                                        <th>Open Time</th>
+                                        <th>Actions</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="accountOpenTradesBody"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="manageTradeModal" tabindex="-1" aria-labelledby="manageTradeModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="manageTradeModalLabel">Manage Trade</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="manageTradeError" class="alert alert-danger d-none mb-3"></div>
+                <div class="trade-confirm-meta mb-3">
+                    <div class="meta-row"><span>Trade ID</span><strong id="manageTradeId">N/A</strong></div>
+                    <div class="meta-row"><span>Instrument</span><strong id="manageTradeInstrument">N/A</strong></div>
+                    <div class="meta-row"><span>Units</span><strong id="manageTradeUnits">N/A</strong></div>
+                    <div class="meta-row"><span>Current Price</span><strong id="manageTradePrice">N/A</strong></div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="manageTradeTpInput">Take Profit</label>
+                    <input id="manageTradeTpInput" type="number" class="form-control" placeholder="Leave blank to keep unchanged" step="0.00001">
+                </div>
+
+                <div class="mb-2">
+                    <label class="form-label" for="manageTradeSlInput">Stop Loss</label>
+                    <input id="manageTradeSlInput" type="number" class="form-control" placeholder="Leave blank to keep unchanged" step="0.00001">
+                </div>
+
+                <div class="small text-muted">Leave a field blank if you do not want to change it.</div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-danger me-auto" id="manageTradeCloseBtn" onclick="closeSelectedTrade()">Close Trade</button>
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="manageTradeUpdateBtn" onclick="updateSelectedTradeOrders()">Save TP/SL</button>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="modal fade" id="tradeConfirmModal" tabindex="-1" aria-labelledby="tradeConfirmModalLabel" aria-hidden="true">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tradeConfirmModalLabel">Confirm Trade</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <div class="modal-body">
+                <div id="tradeConfirmError" class="alert alert-danger d-none mb-3"></div>
+
+                <div class="trade-confirm-meta mb-3">
+                    <div class="meta-row"><span>Instrument</span><strong id="tradeSymbolText">N/A</strong></div>
+                    <div class="meta-row"><span>Direction</span><strong id="tradeDirectionText">N/A</strong></div>
+                    <div class="meta-row"><span>Take Profit</span><strong id="tradeTpText">N/A</strong></div>
+                    <div class="meta-row"><span>Stop Loss</span><strong id="tradeSlText">N/A</strong></div>
+                </div>
+
+                <div class="mb-3">
+                    <label class="form-label" for="tradeSizeMode">Size Type</label>
+                    <select id="tradeSizeMode" class="form-select">
+                        <option value="units">Units</option>
+                        <option value="lots">Lots</option>
+                    </select>
+                </div>
+
+                <div class="mb-3" id="tradeUnitsGroup">
+                    <label class="form-label" for="tradeUnitsInput">Units</label>
+                    <input id="tradeUnitsInput" type="number" class="form-control" min="1" step="1" value="1000">
+                </div>
+
+                <div class="mb-3 d-none" id="tradeLotsGroup">
+                    <label class="form-label" for="tradeLotsInput">Lot Size</label>
+                    <input id="tradeLotsInput" type="number" class="form-control" min="0.01" step="0.01" value="0.01">
+                </div>
+
+                <div class="small text-muted">
+                    Computed units: <span id="tradeComputedUnits">1000</span>
+                </div>
+
+                <div class="form-check mt-3">
+                    <input class="form-check-input" type="checkbox" id="tradeAllowFallbackOverride">
+                    <label class="form-check-label" for="tradeAllowFallbackOverride">
+                        Allow fallback trade when model prediction is unavailable (advanced)
+                    </label>
+                </div>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                <button type="button" class="btn btn-primary" id="tradeConfirmBtn" onclick="confirmTradePlacement()">Confirm & Place Trade</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const latestStocksBySymbol = {};
+// finalDecisions: { [symbol]: { direction, stop_loss, take_profit, loadedAt } }
+const finalDecisions = {};
+const AI_CACHE_MS = 3600 * 1000; // 1h fallback if refresh_after is not present
+let currentModalSymbol = null;
+let currentMarketIsOpen = false;
+let currentSignalFilter = 'ALL';
+let pendingTradeSymbol = null;
+let accountProfileCredentials = null;
+let accountProfileCurrency = 'USD';
+let selectedOpenTrade = null;
+
+document.addEventListener('DOMContentLoaded', function() {
+    fetchScannerData();
+    setInterval(fetchScannerData, 30000);
+
+    const sizeModeEl = document.getElementById('tradeSizeMode');
+    const unitsEl = document.getElementById('tradeUnitsInput');
+    const lotsEl = document.getElementById('tradeLotsInput');
+    if (sizeModeEl) sizeModeEl.addEventListener('change', toggleTradeSizeInputs);
+    if (unitsEl) unitsEl.addEventListener('input', updateComputedUnitsPreview);
+    if (lotsEl) lotsEl.addEventListener('input', updateComputedUnitsPreview);
+});
+
+function fetchScannerData() {
+    fetch('{{ url_for("main.get_scanner_data") }}')
+        .then(response => response.json())
+        .then(data => {
+            updateTable(data.stocks);
+            updateSummary();
+            updateFilterUi();
+            updateMarketStatus(data.summary || {});
+            document.getElementById('loading').style.display = 'none';
+            document.getElementById('scannerTable').style.display = 'table';
+            // Auto-load the combined AI decision for every symbol in the background.
+            autoLoadAiDecisions(data.stocks.map(s => s.symbol));
+        })
+        .catch(error => {
+            console.error('Error fetching data:', error);
+            document.getElementById('loading').innerHTML = '<p class="text-danger">Error loading data. Please refresh.</p>';
+        });
+}
+
+// ---------------------------------------------------------------------------
+// applyAiDecision — single source of truth for caching & row update
+// ---------------------------------------------------------------------------
+function applyAiDecision(symbol, payload) {
+    const direction = payload.decision?.direction || 'HOLD';
+    const aiSL = payload.ai_stop_loss ?? null;
+    const aiTP = payload.ai_take_profit ?? null;
+    const refreshAfterMs = Date.parse(payload.refresh_after || '');
+
+    finalDecisions[symbol] = {
+        direction,
+        stop_loss: aiSL,
+        take_profit: aiTP,
+        loadedAt: Date.now(),
+        refreshAfterMs: Number.isNaN(refreshAfterMs) ? null : refreshAfterMs,
+    };
+
+    const stock = latestStocksBySymbol[symbol];
+    if (stock) {
+        stock.final_direction = direction;
+        // Always use the AI-recalculated SL/TP.
+        stock.stop_loss = aiSL;
+        stock.take_profit = aiTP;
+        refreshRow(symbol);
+        updateSummary();
+    }
+}
+
+function matchesSignalFilter(direction) {
+    if (currentSignalFilter === 'ALL') return true;
+    return direction === currentSignalFilter;
+}
+
+function applyFilterToRow(symbol) {
+    const stock = latestStocksBySymbol[symbol];
+    const row = document.getElementById(`row-${symbol}`);
+    if (!stock || !row) return;
+    row.style.display = matchesSignalFilter(stock.final_direction) ? '' : 'none';
+}
+
+function applySignalFilterToTable() {
+    Object.keys(latestStocksBySymbol).forEach(applyFilterToRow);
+}
+
+function setSignalFilter(filterName) {
+    currentSignalFilter = filterName;
+    updateFilterUi();
+    applySignalFilterToTable();
+}
+
+function updateFilterUi() {
+    const map = {
+        ALL: 'totalScannedCard',
+        BUY: 'buySignalsCard',
+        SELL: 'sellSignalsCard',
+        HOLD: 'holdSignalsCard',
+    };
+    Object.values(map).forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.classList.remove('filter-active');
+    });
+    const activeId = map[currentSignalFilter];
+    if (activeId) {
+        const activeEl = document.getElementById(activeId);
+        if (activeEl) activeEl.classList.add('filter-active');
+    }
+}
+
+// Background-fetch AI decision for each symbol that is stale or not yet loaded.
+function autoLoadAiDecisions(symbols) {
+    symbols.forEach(symbol => {
+        const existing = finalDecisions[symbol];
+        // Recompute only when backend refresh window expires.
+        if (existing && existing.refreshAfterMs && existing.refreshAfterMs > Date.now()) return;
+        if (existing && (Date.now() - existing.loadedAt) < AI_CACHE_MS) return;
+        fetch(`/api/view/${encodeURIComponent(symbol)}`)
+            .then(r => r.json())
+            .then(payload => { if (payload.success) applyAiDecision(symbol, payload); })
+            .catch(() => {}); // silent — user can click View to retry
+    });
+}
+
+// ---------------------------------------------------------------------------
+// updateTable — renders the scanner rows
+// ---------------------------------------------------------------------------
+function updateTable(stocks) {
+    const tableBody = document.getElementById('tableBody');
+    tableBody.innerHTML = '';
+
+    Object.keys(latestStocksBySymbol).forEach(key => delete latestStocksBySymbol[key]);
+
+    stocks.forEach(stock => {
+        // Merge any cached AI decision (may have arrived from a previous autoLoad/View)
+        const cached = finalDecisions[stock.symbol];
+        if (cached) {
+            stock.final_direction = cached.direction;
+            stock.stop_loss   = cached.stop_loss;
+            stock.take_profit = cached.take_profit;
+        } else {
+            // No AI decision yet — will be filled by autoLoadAiDecisions
+            stock.final_direction = null;
+            // Keep technical SL/TP as placeholder until AI arrives
+        }
+        latestStocksBySymbol[stock.symbol] = stock;
+
+        const row = document.createElement('tr');
+        row.id = `row-${stock.symbol}`;
+        const changeNum = parseFloat(stock.change);
+        const changeClass = changeNum >= 0 ? 'price-up' : 'price-down';
+
+        const directionCell = buildDirectionCell(stock.symbol, stock.final_direction, !!cached);
+
+        row.innerHTML = `
+            <td><span class="stock-symbol">${stock.symbol}</span></td>
+            <td><strong>${formatPrice(stock.symbol, stock.price)}</strong></td>
+            <td><span class="${changeClass}"><i class="bi ${changeNum >= 0 ? 'bi-arrow-up' : 'bi-arrow-down'}"></i> ${stock.change}</span></td>
+            <td>${directionCell}</td>
+            <td><strong>${formatNullablePrice(stock.symbol, stock.stop_loss)}</strong></td>
+            <td><strong>${formatNullablePrice(stock.symbol, stock.take_profit)}</strong></td>
+            <td>
+                <button class="btn btn-sm btn-outline-primary" onclick="viewDetails('${stock.symbol}')">
+                    <i class="bi bi-eye"></i> View
+                </button>
+            </td>
+        `;
+        tableBody.appendChild(row);
+        applyFilterToRow(stock.symbol);
+    });
+}
+
+// Build the combined-signal cell HTML for a given direction value.
+function buildDirectionCell(symbol, direction, isAi) {
+    if (direction === null || direction === undefined) {
+        // AI not loaded yet
+        return `<span class="badge bg-secondary text-white" style="font-size:.75rem">
+                    <span class="spinner-border spinner-border-sm" role="status" aria-hidden="true"></span>
+                    Analyzing…
+                </span>`;
+    }
+    if (direction === 'BUY' || direction === 'SELL') {
+        const btnClass = direction === 'BUY' ? 'btn-success' : 'btn-danger';
+        const disabledAttr = currentMarketIsOpen ? '' : 'disabled title="Market is closed"';
+        return `<button class="btn btn-sm ${btnClass}" ${disabledAttr} onclick="executeTrade('${symbol}')">
+                    ${direction}
+                </button>`;
+    }
+    // HOLD or any other value
+    return `<span class="badge bg-warning text-dark">${direction}</span>`;
+}
+
+function formatPrice(symbol, price) {
+    const decimals = symbol.endsWith('JPY') ? 3 : 5;
+    return Number(price).toFixed(decimals);
+}
+
+function formatNullablePrice(symbol, price) {
+    if (price === null || price === undefined) {
+        return 'N/A';
+    }
+    return formatPrice(symbol, price);
+}
+
+function getSignalBadgeClass(signal) {
+    const classes = {
+        BUY: 'bg-success',
+        SELL: 'bg-danger',
+        HOLD: 'bg-warning'
+    };
+    return classes[signal] || 'bg-secondary';
+}
+
+function updateSummary() {
+    const allStocks = Object.values(latestStocksBySymbol);
+    const counts = allStocks.reduce((acc, stock) => {
+        const dir = stock.final_direction;
+        if (dir === 'BUY') acc.buy += 1;
+        else if (dir === 'SELL') acc.sell += 1;
+        else if (dir === 'HOLD') acc.hold += 1;
+        return acc;
+    }, { buy: 0, sell: 0, hold: 0 });
+
+    document.getElementById('totalScanned').textContent = String(allStocks.length);
+    document.getElementById('buySignals').textContent = String(counts.buy);
+    document.getElementById('sellSignals').textContent = String(counts.sell);
+    document.getElementById('holdSignals').textContent = String(counts.hold);
+}
+
+function updateMarketStatus(summary) {
+    const market = summary.market_status || {};
+    const statusContainer = document.getElementById('marketStatus');
+    const statusLabel = document.getElementById('marketStatusLabel');
+    const statusMeta = document.getElementById('marketStatusMeta');
+    const modelBadge = document.getElementById('modelStatusBadge');
+
+    const isOpen = Boolean(market.is_open);
+    currentMarketIsOpen = isOpen;
+    statusContainer.classList.toggle('market-open', isOpen);
+    statusContainer.classList.toggle('market-closed', !isOpen);
+
+    statusLabel.textContent = market.label || 'Market status unavailable';
+
+    const transitionLabel = market.next_transition_label || '';
+    const transitionUtc = market.next_transition_utc || '';
+    const dataSource = summary.data_source || 'unknown';
+    const modelActive = Boolean(summary.model_active);
+    const modelStatusLabel = summary.model_status_label || (modelActive ? 'MODEL ACTIVE' : 'MODEL INACTIVE');
+
+    const transitionText = transitionUtc ? `${transitionLabel}: ${formatUtc(transitionUtc)}` : 'No transition data';
+    statusMeta.textContent = `${transitionText} | Source: ${dataSource}`;
+
+    modelBadge.textContent = modelStatusLabel;
+    modelBadge.classList.toggle('model-active', modelActive);
+    modelBadge.classList.toggle('model-inactive', !modelActive);
+}
+
+function formatUtc(isoText) {
+    const date = new Date(isoText);
+    if (Number.isNaN(date.getTime())) {
+        return isoText;
+    }
+    return date.toLocaleString(undefined, {
+        year: 'numeric',
+        month: 'short',
+        day: '2-digit',
+        hour: '2-digit',
+        minute: '2-digit',
+        second: '2-digit',
+        hour12: false,
+        timeZoneName: 'short'
+    });
+}
+
+function parseNumericValue(value) {
+    if (value === null || value === undefined || value === '') {
+        return null;
+    }
+    const parsed = Number(String(value).replace(/,/g, ''));
+    return Number.isFinite(parsed) ? parsed : null;
+}
+
+function getPnlClass(value) {
+    const num = parseNumericValue(value);
+    if (num === null || num === 0) {
+        return 'pnl-neutral';
+    }
+    return num > 0 ? 'pnl-positive' : 'pnl-negative';
+}
+
+function formatSignedPnl(value) {
+    const num = parseNumericValue(value);
+    if (num === null) {
+        return value || 'N/A';
+    }
+    const text = String(value);
+    if (num > 0 && !text.startsWith('+')) {
+        return `+${text}`;
+    }
+    return text;
+}
+
+function getCurrencySign(currencyCode) {
+    const code = String(currencyCode || '').toUpperCase();
+    const map = {
+        USD: '$',
+        EUR: 'EUR ',
+        GBP: 'GBP ',
+        JPY: 'JPY ',
+        CAD: 'CAD ',
+        AUD: 'AUD ',
+        NZD: 'NZD ',
+        CHF: 'CHF ',
+    };
+    return map[code] || `${code} `;
+}
+
+function applyCurrencySign(valueText, currencyCode) {
+    if (valueText === null || valueText === undefined) {
+        return 'N/A';
+    }
+    const text = String(valueText).trim();
+    if (!text || text.toUpperCase() === 'N/A') {
+        return 'N/A';
+    }
+
+    const sign = (text.startsWith('+') || text.startsWith('-')) ? text.charAt(0) : '';
+    const body = sign ? text.slice(1) : text;
+    return `${sign}${getCurrencySign(currencyCode)}${body}`;
+}
+
+async function getCredentialStatus() {
+    const response = await fetch('/api/account/credentials/status');
+    return response.json();
+}
+
+async function resolveCredentialsForAction(actionName) {
+    const status = await getCredentialStatus();
+    if (!status.success) {
+        throw new Error('Unable to check credential status.');
+    }
+
+    if (status.has_saved_credentials) {
+        const label = status.account_id_masked ? ` (${status.account_id_masked})` : '';
+        const useSaved = window.confirm(
+            `Use your saved OANDA credentials${label} for ${actionName}?\n\n` +
+            'OK = Use saved credentials\nCancel = Re-enter credentials'
+        );
+        if (useSaved) {
+            return {
+                credential_mode: 'saved',
+                save_credentials: false,
+            };
+        }
+    }
+
+    const apiToken = (window.prompt('Enter your OANDA API token:') || '').trim();
+    if (!apiToken) {
+        throw new Error('API token is required.');
+    }
+    const accountId = (window.prompt('Enter your OANDA account ID:') || '').trim();
+    if (!accountId) {
+        throw new Error('Account ID is required.');
+    }
+    const envInput = (window.prompt('Environment (practice/live):', 'practice') || 'practice').trim().toLowerCase();
+    const env = envInput === 'live' ? 'live' : 'practice';
+    const saveForFuture = window.confirm('Save these credentials for future use on this account?');
+
+    return {
+        credential_mode: 'manual',
+        oanda_api_token: apiToken,
+        oanda_account_id: accountId,
+        oanda_env: env,
+        save_credentials: saveForFuture,
+    };
+}
+
+async function openAccountProfile() {
+    const modalElement = document.getElementById('accountProfileModal');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+    const loading = document.getElementById('accountProfileLoading');
+    const errorBox = document.getElementById('accountProfileError');
+    const content = document.getElementById('accountProfileContent');
+
+    loading.classList.remove('d-none');
+    errorBox.classList.add('d-none');
+    content.classList.add('d-none');
+    modal.show();
+
+    try {
+        const credentials = await resolveCredentialsForAction('account profile view');
+        accountProfileCredentials = credentials;
+        await fetchAndRenderAccountProfile(credentials);
+        loading.classList.add('d-none');
+        content.classList.remove('d-none');
+    } catch (error) {
+        loading.classList.add('d-none');
+        errorBox.textContent = error.message || 'Unable to load account profile';
+        errorBox.classList.remove('d-none');
+    }
+}
+
+async function fetchAndRenderAccountProfile(credentials) {
+    const response = await fetch('/api/account/profile', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(credentials),
+    });
+    const payload = await response.json();
+    if (!response.ok || !payload.success) {
+        throw new Error(payload.error || 'Unable to load account profile');
+    }
+    renderAccountProfile(payload);
+}
+
+function renderAccountProfile(payload) {
+    const account = payload.account || {};
+    accountProfileCurrency = account.currency || 'USD';
+    document.getElementById('acctId').textContent = account.id || 'N/A';
+    document.getElementById('acctEnv').textContent = account.environment || 'N/A';
+    document.getElementById('acctCcy').textContent = account.currency || 'N/A';
+    document.getElementById('acctBalance').textContent = applyCurrencySign(account.balance || 'N/A', accountProfileCurrency);
+    document.getElementById('acctNav').textContent = applyCurrencySign(account.nav || 'N/A', accountProfileCurrency);
+    const acctUplElement = document.getElementById('acctUpl');
+    acctUplElement.textContent = applyCurrencySign(formatSignedPnl(account.unrealized_pl), accountProfileCurrency);
+    acctUplElement.classList.remove('pnl-positive', 'pnl-negative', 'pnl-neutral');
+    acctUplElement.classList.add(getPnlClass(account.unrealized_pl));
+    document.getElementById('acctMarginUsed').textContent = applyCurrencySign(account.margin_used || 'N/A', accountProfileCurrency);
+    document.getElementById('acctMarginAvail').textContent = applyCurrencySign(account.margin_available || 'N/A', accountProfileCurrency);
+    document.getElementById('acctOpenTrades').textContent = String(account.open_trade_count || 0);
+
+    const openTradesBody = document.getElementById('accountOpenTradesBody');
+    const openTradesWrap = document.getElementById('accountOpenTradesWrap');
+    const openTradesEmpty = document.getElementById('accountOpenTradesEmpty');
+    openTradesBody.innerHTML = '';
+    const trades = payload.open_trades || [];
+    if (!trades.length) {
+        openTradesWrap.classList.add('d-none');
+        openTradesEmpty.classList.remove('d-none');
+        return;
+    }
+
+    openTradesEmpty.classList.add('d-none');
+    openTradesWrap.classList.remove('d-none');
+    trades.forEach(trade => {
+        const tr = document.createElement('tr');
+        const tradePnlNum = parseNumericValue(trade.unrealized_pl);
+        const tradePnlClass = getPnlClass(trade.unrealized_pl);
+        if (tradePnlNum !== null) {
+            if (tradePnlNum > 0) {
+                tr.classList.add('table-success');
+            } else if (tradePnlNum < 0) {
+                tr.classList.add('table-danger');
+            }
+        }
+
+        tr.style.cursor = 'pointer';
+        tr.title = 'Click to edit TP/SL or close this trade';
+        tr.innerHTML = `
+            <td>${trade.id || 'N/A'}</td>
+            <td>${trade.instrument || 'N/A'}</td>
+            <td>${trade.current_units || 'N/A'}</td>
+            <td>${trade.price || 'N/A'}</td>
+            <td class="${tradePnlClass}">${applyCurrencySign(formatSignedPnl(trade.unrealized_pl), accountProfileCurrency)}</td>
+            <td>${trade.open_time ? formatUtc(trade.open_time) : 'N/A'}</td>
+            <td></td>
+        `;
+
+        const actionsCell = tr.lastElementChild;
+        const editBtn = document.createElement('button');
+        editBtn.className = 'btn btn-sm btn-outline-primary me-1';
+        editBtn.textContent = 'Edit';
+        editBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            openManageTradeModal(trade);
+        });
+
+        const closeBtn = document.createElement('button');
+        closeBtn.className = 'btn btn-sm btn-outline-danger';
+        closeBtn.textContent = 'Close';
+        closeBtn.addEventListener('click', (event) => {
+            event.stopPropagation();
+            openManageTradeModal(trade);
+        });
+
+        actionsCell.appendChild(editBtn);
+        actionsCell.appendChild(closeBtn);
+        tr.addEventListener('click', () => openManageTradeModal(trade));
+        openTradesBody.appendChild(tr);
+    });
+}
+
+function openManageTradeModal(trade) {
+    selectedOpenTrade = trade;
+    const instrument = String(trade.instrument || '').toUpperCase();
+    const stepValue = instrument.endsWith('JPY') ? '0.001' : '0.00001';
+
+    document.getElementById('manageTradeError').classList.add('d-none');
+    document.getElementById('manageTradeError').textContent = '';
+    document.getElementById('manageTradeId').textContent = trade.id || 'N/A';
+    document.getElementById('manageTradeInstrument').textContent = trade.instrument || 'N/A';
+    document.getElementById('manageTradeUnits').textContent = trade.current_units || 'N/A';
+    document.getElementById('manageTradePrice').textContent = trade.price || 'N/A';
+
+    const tpInput = document.getElementById('manageTradeTpInput');
+    const slInput = document.getElementById('manageTradeSlInput');
+    tpInput.step = stepValue;
+    slInput.step = stepValue;
+    tpInput.value = trade.take_profit || '';
+    slInput.value = trade.stop_loss || '';
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('manageTradeModal'));
+    modal.show();
+}
+
+async function updateSelectedTradeOrders() {
+    const errorBox = document.getElementById('manageTradeError');
+    const updateBtn = document.getElementById('manageTradeUpdateBtn');
+
+    errorBox.classList.add('d-none');
+    errorBox.textContent = '';
+
+    if (!selectedOpenTrade || !selectedOpenTrade.id) {
+        errorBox.textContent = 'No trade selected.';
+        errorBox.classList.remove('d-none');
+        return;
+    }
+    if (!accountProfileCredentials) {
+        errorBox.textContent = 'Account credentials are not loaded. Reopen account profile and try again.';
+        errorBox.classList.remove('d-none');
+        return;
+    }
+
+    const tpText = document.getElementById('manageTradeTpInput').value.trim();
+    const slText = document.getElementById('manageTradeSlInput').value.trim();
+    const tpValue = tpText === '' ? null : Number(tpText);
+    const slValue = slText === '' ? null : Number(slText);
+
+    if (tpValue === null && slValue === null) {
+        errorBox.textContent = 'Enter TP, SL, or both.';
+        errorBox.classList.remove('d-none');
+        return;
+    }
+    if ((tpValue !== null && !Number.isFinite(tpValue)) || (slValue !== null && !Number.isFinite(slValue))) {
+        errorBox.textContent = 'TP/SL must be valid numbers.';
+        errorBox.classList.remove('d-none');
+        return;
+    }
+
+    updateBtn.disabled = true;
+    updateBtn.textContent = 'Saving...';
+    try {
+        const response = await fetch(`/api/trade/${encodeURIComponent(selectedOpenTrade.id)}/orders`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                instrument: selectedOpenTrade.instrument,
+                take_profit: tpValue,
+                stop_loss: slValue,
+                ...accountProfileCredentials,
+            }),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || 'Unable to update trade');
+        }
+
+        await fetchAndRenderAccountProfile(accountProfileCredentials);
+        alert(`Trade ${selectedOpenTrade.id} updated successfully.`);
+    } catch (error) {
+        errorBox.textContent = error.message || 'Unable to update trade';
+        errorBox.classList.remove('d-none');
+    } finally {
+        updateBtn.disabled = false;
+        updateBtn.textContent = 'Save TP/SL';
+    }
+}
+
+async function closeSelectedTrade() {
+    const errorBox = document.getElementById('manageTradeError');
+    const closeBtn = document.getElementById('manageTradeCloseBtn');
+
+    errorBox.classList.add('d-none');
+    errorBox.textContent = '';
+
+    if (!selectedOpenTrade || !selectedOpenTrade.id) {
+        errorBox.textContent = 'No trade selected.';
+        errorBox.classList.remove('d-none');
+        return;
+    }
+    if (!accountProfileCredentials) {
+        errorBox.textContent = 'Account credentials are not loaded. Reopen account profile and try again.';
+        errorBox.classList.remove('d-none');
+        return;
+    }
+
+    const confirmed = window.confirm(`Close trade ${selectedOpenTrade.id} now?`);
+    if (!confirmed) return;
+
+    closeBtn.disabled = true;
+    closeBtn.textContent = 'Closing...';
+    try {
+        const response = await fetch(`/api/trade/${encodeURIComponent(selectedOpenTrade.id)}/close`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(accountProfileCredentials),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            throw new Error(result.error || 'Unable to close trade');
+        }
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('manageTradeModal')).hide();
+        await fetchAndRenderAccountProfile(accountProfileCredentials);
+        alert(`Trade ${selectedOpenTrade.id} closed successfully.`);
+    } catch (error) {
+        errorBox.textContent = error.message || 'Unable to close trade';
+        errorBox.classList.remove('d-none');
+    } finally {
+        closeBtn.disabled = false;
+        closeBtn.textContent = 'Close Trade';
+    }
+}
+
+// ---------------------------------------------------------------------------
+// executeTrade — always driven by the combined AI decision
+// ---------------------------------------------------------------------------
+async function executeTrade(symbol) {
+    const stock = latestStocksBySymbol[symbol];
+    if (!stock) {
+        alert('Stock data not found. Please refresh.');
+        return;
+    }
+
+    const dir = stock.final_direction;
+    if (dir !== 'BUY' && dir !== 'SELL') {
+        alert(`Signal is ${dir || 'unknown'} — no trade to place.`);
+        return;
+    }
+
+    if (!currentMarketIsOpen) {
+        alert('Market is currently closed. Trade execution is disabled.');
+        return;
+    }
+
+    if (stock.stop_loss === null || stock.take_profit === null) {
+        alert('TP/SL are not yet available for this signal. Please wait for the AI analysis to complete.');
+        return;
+    }
+
+    openTradeConfirmModal(stock);
+}
+
+function openTradeConfirmModal(stock) {
+    pendingTradeSymbol = stock.symbol;
+
+    document.getElementById('tradeConfirmError').classList.add('d-none');
+    document.getElementById('tradeConfirmError').textContent = '';
+    document.getElementById('tradeSymbolText').textContent = stock.symbol;
+    document.getElementById('tradeDirectionText').textContent = stock.final_direction || 'N/A';
+    document.getElementById('tradeTpText').textContent = formatNullablePrice(stock.symbol, stock.take_profit);
+    document.getElementById('tradeSlText').textContent = formatNullablePrice(stock.symbol, stock.stop_loss);
+
+    document.getElementById('tradeSizeMode').value = 'units';
+    document.getElementById('tradeUnitsInput').value = '1000';
+    document.getElementById('tradeLotsInput').value = '0.01';
+    document.getElementById('tradeAllowFallbackOverride').checked = false;
+    toggleTradeSizeInputs();
+
+    const modal = bootstrap.Modal.getOrCreateInstance(document.getElementById('tradeConfirmModal'));
+    modal.show();
+}
+
+function toggleTradeSizeInputs() {
+    const sizeMode = document.getElementById('tradeSizeMode').value;
+    const unitsGroup = document.getElementById('tradeUnitsGroup');
+    const lotsGroup = document.getElementById('tradeLotsGroup');
+
+    if (sizeMode === 'lots') {
+        unitsGroup.classList.add('d-none');
+        lotsGroup.classList.remove('d-none');
+    } else {
+        lotsGroup.classList.add('d-none');
+        unitsGroup.classList.remove('d-none');
+    }
+    updateComputedUnitsPreview();
+}
+
+function getTradeSizingInput() {
+    const sizeMode = document.getElementById('tradeSizeMode').value;
+    if (sizeMode === 'lots') {
+        const lotSize = Number(document.getElementById('tradeLotsInput').value);
+        if (!Number.isFinite(lotSize) || lotSize <= 0) {
+            return { error: 'Lot size must be a positive number.' };
+        }
+        const units = Math.round(lotSize * 100000);
+        if (!Number.isInteger(units) || units <= 0) {
+            return { error: 'Computed units from lot size are invalid.' };
+        }
+        return { sizeMode: 'lots', lotSize, units };
+    }
+
+    const units = parseInt(document.getElementById('tradeUnitsInput').value, 10);
+    if (!Number.isInteger(units) || units <= 0) {
+        return { error: 'Units must be a positive whole number.' };
+    }
+    return { sizeMode: 'units', lotSize: null, units };
+}
+
+function updateComputedUnitsPreview() {
+    const sizing = getTradeSizingInput();
+    const el = document.getElementById('tradeComputedUnits');
+    if (!el) return;
+    el.textContent = sizing.error ? 'Invalid size' : String(sizing.units);
+}
+
+async function confirmTradePlacement() {
+    const errorBox = document.getElementById('tradeConfirmError');
+    const confirmBtn = document.getElementById('tradeConfirmBtn');
+
+    errorBox.classList.add('d-none');
+    errorBox.textContent = '';
+
+    if (!pendingTradeSymbol) {
+        errorBox.textContent = 'No trade is currently selected.';
+        errorBox.classList.remove('d-none');
+        return;
+    }
+
+    const stock = latestStocksBySymbol[pendingTradeSymbol];
+    if (!stock) {
+        errorBox.textContent = 'Stock data not found. Please refresh and try again.';
+        errorBox.classList.remove('d-none');
+        return;
+    }
+
+    const dir = stock.final_direction;
+    if (dir !== 'BUY' && dir !== 'SELL') {
+        errorBox.textContent = `Current signal is ${dir || 'unknown'} and is not tradable.`;
+        errorBox.classList.remove('d-none');
+        return;
+    }
+
+    if (stock.stop_loss === null || stock.take_profit === null) {
+        errorBox.textContent = 'TP/SL are not yet available for this signal.';
+        errorBox.classList.remove('d-none');
+        return;
+    }
+
+    const sizing = getTradeSizingInput();
+    if (sizing.error) {
+        errorBox.textContent = sizing.error;
+        errorBox.classList.remove('d-none');
+        return;
+    }
+
+    let credentialPayload;
+    try {
+        credentialPayload = await resolveCredentialsForAction('trade execution');
+    } catch (error) {
+        errorBox.textContent = error.message || 'Credential input was not completed.';
+        errorBox.classList.remove('d-none');
+        return;
+    }
+
+    confirmBtn.disabled = true;
+    confirmBtn.textContent = 'Placing...';
+
+    try {
+        const response = await fetch('{{ url_for("main.execute_trade") }}', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+                instrument: stock.symbol,
+                direction: dir,
+                stop_loss: stock.stop_loss,
+                take_profit: stock.take_profit,
+                units: sizing.units,
+                size_mode: sizing.sizeMode,
+                lot_size: sizing.lotSize,
+                allow_fallback_override: document.getElementById('tradeAllowFallbackOverride').checked,
+                ...credentialPayload,
+            })
+        });
+
+        const result = await response.json();
+        if (!response.ok || !result.success) {
+            errorBox.textContent = `Trade failed: ${result.error || 'Unknown error'}`;
+            errorBox.classList.remove('d-none');
+            return;
+        }
+
+        bootstrap.Modal.getOrCreateInstance(document.getElementById('tradeConfirmModal')).hide();
+        alert(`Trade placed: ${result.direction} ${result.instrument}\nOrder ID: ${result.order_id || 'N/A'}`);
+    } catch (_) {
+        errorBox.textContent = 'Network error placing trade. Please try again.';
+        errorBox.classList.remove('d-none');
+    } finally {
+        confirmBtn.disabled = false;
+        confirmBtn.textContent = 'Confirm & Place Trade';
+    }
+}
+
+// ---------------------------------------------------------------------------
+// refreshRow — update direction + SL + TP cells in-place
+// ---------------------------------------------------------------------------
+function refreshRow(symbol) {
+    const stock = latestStocksBySymbol[symbol];
+    if (!stock) return;
+    const row = document.getElementById(`row-${symbol}`);
+    if (!row) return;
+
+    row.cells[3].innerHTML = buildDirectionCell(symbol, stock.final_direction, true);
+    row.cells[4].innerHTML = `<strong>${formatNullablePrice(symbol, stock.stop_loss)}</strong>`;
+    row.cells[5].innerHTML = `<strong>${formatNullablePrice(symbol, stock.take_profit)}</strong>`;
+    applyFilterToRow(symbol);
+}
+
+// ---------------------------------------------------------------------------
+// viewDetails — open the modal and show the AI decision detail
+// ---------------------------------------------------------------------------
+function viewDetails(symbol) {
+    currentModalSymbol = symbol;
+    const modalElement = document.getElementById('symbolViewModal');
+    const modal = bootstrap.Modal.getOrCreateInstance(modalElement);
+    const content = document.getElementById('symbolViewContent');
+    const loading = document.getElementById('symbolViewLoading');
+    const errorBox = document.getElementById('symbolViewError');
+    const footer = document.getElementById('symbolViewModalFooter');
+
+    document.getElementById('symbolViewModalLabel').textContent = `${symbol} — AI Decision View`;
+    content.classList.add('d-none');
+    errorBox.classList.add('d-none');
+    footer.style.display = 'none';
+    loading.classList.remove('d-none');
+    modal.show();
+
+    fetch(`/api/view/${encodeURIComponent(symbol)}`)
+        .then(async response => {
+            const payload = await response.json();
+            if (!response.ok || !payload.success) {
+                throw new Error(payload.error || 'Unable to load symbol details');
+            }
+            return payload;
+        })
+        .then(payload => {
+            applyAiDecision(symbol, payload);   // update cache + row
+            renderViewPayload(symbol, payload); // populate modal content
+            loading.classList.add('d-none');
+            content.classList.remove('d-none');
+        })
+        .catch(error => {
+            loading.classList.add('d-none');
+            errorBox.textContent = error.message || 'Unable to load symbol details';
+            errorBox.classList.remove('d-none');
+        });
+}
+
+async function executeModalTrade() {
+    if (!currentModalSymbol) return;
+    bootstrap.Modal.getOrCreateInstance(document.getElementById('symbolViewModal')).hide();
+    await executeTrade(currentModalSymbol);
+}
+
+// ---------------------------------------------------------------------------
+// renderViewPayload — render modal body and footer (no caching — use applyAiDecision)
+// ---------------------------------------------------------------------------
+function renderViewPayload(symbol, payload) {
+    const direction = payload.decision?.direction || 'HOLD';
+    const score     = payload.decision?.combined_score ?? 0;
+    const reasons   = payload.decision?.reasons || [];
+    const technical = payload.technical || {};
+    const analysis  = payload.analysis || {};
+    const sources   = payload.web_search?.items || [];
+
+    // --- Modal footer trade button ---
+    const footer   = document.getElementById('symbolViewModalFooter');
+    const tradeBtn = document.getElementById('modalTradeBtn');
+    const tradeInfo = document.getElementById('modalTradeInfo');
+    if (direction === 'BUY' || direction === 'SELL') {
+        const sl = formatNullablePrice(symbol, payload.ai_stop_loss);
+        const tp = formatNullablePrice(symbol, payload.ai_take_profit);
+        tradeInfo.textContent = `${direction} ${symbol} · TP: ${tp} · SL: ${sl}`;
+        tradeBtn.className = `btn ${direction === 'BUY' ? 'btn-success' : 'btn-danger'}`;
+        tradeBtn.textContent = `Place ${direction} Trade`;
+        tradeBtn.disabled = !currentMarketIsOpen;
+        tradeBtn.title = currentMarketIsOpen ? '' : 'Market is closed';
+        footer.style.display = 'flex';
+    } else {
+        footer.style.display = 'none';
+    }
+
+    // --- Decision summary ---
+    const directionBadge = document.getElementById('decisionDirectionBadge');
+    directionBadge.textContent = direction;
+    directionBadge.className = `decision-badge text-white ${direction === 'BUY' ? 'bg-success' : (direction === 'SELL' ? 'bg-danger' : 'bg-secondary')}`;
+    document.getElementById('decisionScoreText').textContent = `Combined score: ${Number(score).toFixed(2)}`;
+
+    const reasonList = document.getElementById('decisionReasons');
+    reasonList.innerHTML = '';
+    reasons.forEach(reason => {
+        const li = document.createElement('li');
+        li.textContent = reason;
+        reasonList.appendChild(li);
+    });
+
+    // Show AI-recalculated SL/TP in the summary line
+    const slText = formatNullablePrice(symbol, payload.ai_stop_loss);
+    const tpText = formatNullablePrice(symbol, payload.ai_take_profit);
+    const technicalSummary = [
+        `Technical signal: ${technical.signal || 'N/A'}`,
+        `Model direction: ${technical.predicted_direction || 'N/A'}`,
+        `Confidence: ${Number(technical.confidence ?? 0).toFixed(2)}`,
+        `Move (pips): ${technical.predicted_move_pips ?? 'N/A'}`,
+        `AI SL: ${slText}`,
+        `AI TP: ${tpText}`,
+    ].join(' | ');
+    document.getElementById('technicalSummary').textContent = technicalSummary;
+
+    document.getElementById('fundamentalSummary').textContent = analysis.summary || 'No fundamental summary available.';
+    document.getElementById('sentimentLabel').textContent = analysis.sentiment_label || 'N/A';
+    document.getElementById('sentimentScore').textContent = Number(analysis.sentiment_score ?? 0).toFixed(2);
+
+    const sourceList = document.getElementById('sourceList');
+    sourceList.innerHTML = '';
+    if (!sources.length) {
+        const empty = document.createElement('p');
+        empty.className = 'text-muted mb-0';
+        empty.textContent = payload.web_search?.error || 'No web sources available.';
+        sourceList.appendChild(empty);
+        return;
+    }
+
+    sources.forEach(item => {
+        const wrapper = document.createElement('div');
+        wrapper.className = 'source-item';
+
+        const title = document.createElement('div');
+        if (item.link) {
+            const anchor = document.createElement('a');
+            anchor.href = item.link;
+            anchor.target = '_blank';
+            anchor.rel = 'noopener noreferrer';
+            anchor.textContent = item.title || 'Untitled source';
+            title.appendChild(anchor);
+        } else {
+            title.textContent = item.title || 'Untitled source';
+        }
+        wrapper.appendChild(title);
+
+        if (item.snippet) {
+            const snippet = document.createElement('small');
+            snippet.className = 'text-muted d-block mt-1';
+            snippet.textContent = item.snippet;
+            wrapper.appendChild(snippet);
+        }
+
+        sourceList.appendChild(wrapper);
+    });
+}
+</script>
+{% endblock %}

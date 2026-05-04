@@ -1,0 +1,470 @@
+{% extends "base.html" %}
+
+{% block title %}{% if form.title.data %}Edit{% else %}Create{% endif %} Blog Post - Trading Scanner{% endblock %}
+
+{% block extra_css %}
+<style>
+    .form-container {
+        background: #f8f9fa;
+        min-height: calc(100vh - 200px);
+        padding: 2rem 0;
+    }
+    
+    .form-card {
+        background: white;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        padding: 2rem;
+        max-width: 900px;
+        margin: 0 auto;
+    }
+    
+    .form-header {
+        margin-bottom: 2rem;
+        padding-bottom: 1.5rem;
+        border-bottom: 2px solid #e9ecef;
+    }
+    
+    .form-header h1 {
+        color: #667eea;
+        margin: 0 0 0.5rem 0;
+    }
+    
+    .form-header p {
+        color: #666;
+        margin: 0;
+    }
+    
+    .breadcrumb {
+        margin-bottom: 2rem;
+        font-size: 0.95rem;
+    }
+    
+    .breadcrumb a {
+        color: #667eea;
+        text-decoration: none;
+    }
+    
+    .breadcrumb a:hover {
+        text-decoration: underline;
+    }
+    
+    .form-group {
+        margin-bottom: 1.5rem;
+    }
+    
+    .form-group label {
+        display: block;
+        margin-bottom: 0.5rem;
+        font-weight: 600;
+        color: #333;
+        font-size: 0.95rem;
+    }
+    
+    .form-group input[type="text"],
+    .form-group input[type="number"],
+    .form-group textarea,
+    .form-group select {
+        width: 100%;
+        padding: 0.75rem;
+        border: 2px solid #e9ecef;
+        border-radius: 6px;
+        font-size: 0.95rem;
+        font-family: inherit;
+        transition: all 0.3s ease;
+    }
+    
+    .form-group input[type="text"]:focus,
+    .form-group input[type="number"]:focus,
+    .form-group textarea:focus,
+    .form-group select:focus {
+        outline: none;
+        border-color: #667eea;
+        box-shadow: 0 0 0 3px rgba(102, 126, 234, 0.1);
+    }
+    
+    .form-group textarea {
+        min-height: 150px;
+        resize: vertical;
+    }
+    
+    #content {
+        min-height: 300px;
+    }
+    
+    .form-row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 1.5rem;
+    }
+    
+    @media (max-width: 768px) {
+        .form-row {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    .checkbox-group {
+        display: flex;
+        align-items: center;
+        margin-bottom: 1.5rem;
+    }
+    
+    .checkbox-group input[type="checkbox"] {
+        width: auto;
+        margin-right: 0.75rem;
+        width: 20px;
+        height: 20px;
+        cursor: pointer;
+        accent-color: #667eea;
+    }
+    
+    .checkbox-group label {
+        margin-bottom: 0;
+        cursor: pointer;
+        user-select: none;
+    }
+    
+    .form-help {
+        font-size: 0.85rem;
+        color: #999;
+        margin-top: 0.35rem;
+    }
+    
+    .form-actions {
+        display: flex;
+        gap: 1rem;
+        margin-top: 2rem;
+        padding-top: 1.5rem;
+        border-top: 2px solid #e9ecef;
+    }
+    
+    .btn-submit {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 0.75rem 2rem;
+        border: none;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 0.95rem;
+        transition: all 0.3s ease;
+    }
+    
+    .btn-submit:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 20px rgba(102, 126, 234, 0.3);
+    }
+    
+    .btn-cancel {
+        background: #e9ecef;
+        color: #333;
+        padding: 0.75rem 2rem;
+        border: none;
+        border-radius: 6px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none;
+        font-size: 0.95rem;
+        transition: all 0.3s ease;
+        display: inline-block;
+    }
+    
+    .btn-cancel:hover {
+        background: #dee2e6;
+    }
+    
+    .error-message {
+        color: #dc3545;
+        font-size: 0.85rem;
+        margin-top: 0.35rem;
+    }
+    
+    .field-error input,
+    .field-error textarea,
+    .field-error select {
+        border-color: #dc3545 !important;
+    }
+    
+    .char-count {
+        font-size: 0.85rem;
+        color: #999;
+        margin-top: 0.35rem;
+        text-align: right;
+    }
+
+    .ai-tools {
+        display: grid;
+        grid-template-columns: 2fr 1fr 1fr auto;
+        gap: 0.75rem;
+        margin-bottom: 1.25rem;
+        align-items: end;
+    }
+
+    .ai-actions {
+        display: flex;
+        gap: 0.5rem;
+    }
+
+    .btn-ai {
+        background: #1f6fb2;
+        color: white;
+        border: none;
+        border-radius: 6px;
+        padding: 0.75rem 1rem;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .btn-ai-secondary {
+        background: #0f8a5f;
+    }
+
+    .btn-ai[disabled] {
+        opacity: 0.65;
+        cursor: not-allowed;
+    }
+
+    #aiStatus {
+        margin-bottom: 1rem;
+        display: none;
+    }
+
+    @media (max-width: 768px) {
+        .ai-tools {
+            grid-template-columns: 1fr;
+        }
+
+        .ai-actions {
+            flex-direction: column;
+        }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <div class="container">
+        <!-- Breadcrumb -->
+        <div class="breadcrumb">
+            <a href="{{ url_for('main.index') }}">Home</a> / 
+            <a href="{{ url_for('main.admin_dashboard') }}">Admin Dashboard</a> / 
+            <strong>{% if form.title.data %}Edit{% else %}Create{% endif %} Post</strong>
+        </div>
+
+        <!-- Form Card -->
+        <div class="form-card">
+            <div class="form-header">
+                <h1><i class="bi bi-pencil-square"></i> {% if form.title.data %}Edit Blog Post{% else %}Create New Blog Post{% endif %}</h1>
+                <p>{% if form.title.data %}Update your post{% else %}Create a new blog post{% endif %} and save it to the database</p>
+            </div>
+
+            <div class="ai-tools">
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="aiTopic">AI Topic Prompt (Optional)</label>
+                    <input id="aiTopic" type="text" class="form-control" placeholder="Leave empty and use auto mode to let AI choose topic">
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="aiTone">Tone</label>
+                    <select id="aiTone" class="form-control">
+                        <option value="professional">Professional</option>
+                        <option value="educational">Educational</option>
+                        <option value="conversational">Conversational</option>
+                        <option value="technical">Technical</option>
+                    </select>
+                </div>
+                <div class="form-group" style="margin-bottom:0;">
+                    <label for="aiWords">Words</label>
+                    <input id="aiWords" type="number" class="form-control" value="900" min="300" max="2500" step="100">
+                </div>
+                <div class="ai-actions">
+                    <button type="button" id="aiGenerateBtn" class="btn-ai">Generate from Topic</button>
+                    <button type="button" id="aiAutoBtn" class="btn-ai btn-ai-secondary">Author Only Auto Generate</button>
+                </div>
+            </div>
+            <div id="aiStatus" class="alert alert-info"></div>
+
+            <form method="POST" novalidate>
+                {{ form.hidden_tag() }}
+
+                <!-- Title -->
+                <div class="form-group {% if form.title.errors %}field-error{% endif %}">
+                    <label for="title">Post Title</label>
+                    {{ form.title(class="form-control") }}
+                    {% if form.title.errors %}
+                        <div class="error-message">
+                            {% for error in form.title.errors %}{{ error }}{% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="form-help">Give your post a clear, engaging title (5-255 characters)</div>
+                </div>
+
+                <!-- Category & Author Row -->
+                <div class="form-row">
+                    <!-- Category -->
+                    <div class="form-group {% if form.category.errors %}field-error{% endif %}">
+                        <label for="category">Category</label>
+                        {{ form.category(class="form-control") }}
+                        {% if form.category.errors %}
+                            <div class="error-message">
+                                {% for error in form.category.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-help">Choose the most relevant category</div>
+                    </div>
+
+                    <!-- Author -->
+                    <div class="form-group {% if form.author.errors %}field-error{% endif %}">
+                        <label for="author">Author Name</label>
+                        {{ form.author(class="form-control") }}
+                        {% if form.author.errors %}
+                            <div class="error-message">
+                                {% for error in form.author.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-help">Your name or pen name (3-120 characters)</div>
+                    </div>
+                </div>
+
+                <!-- Excerpt -->
+                <div class="form-group {% if form.excerpt.errors %}field-error{% endif %}">
+                    <label for="excerpt">Excerpt (Short Description)</label>
+                    {{ form.excerpt(class="form-control", rows=3) }}
+                    {% if form.excerpt.errors %}
+                        <div class="error-message">
+                            {% for error in form.excerpt.errors %}{{ error }}{% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="form-help">A brief summary shown in blog listings (20-500 characters)</div>
+                </div>
+
+                <!-- Full Content -->
+                <div class="form-group {% if form.content.errors %}field-error{% endif %}">
+                    <label for="content">Full Content</label>
+                    {{ form.content(class="form-control", rows=10, id="content") }}
+                    {% if form.content.errors %}
+                        <div class="error-message">
+                            {% for error in form.content.errors %}{{ error }}{% endfor %}
+                        </div>
+                    {% endif %}
+                    <div class="form-help">The complete blog post content (minimum 100 characters)</div>
+                </div>
+
+                <!-- Read Time & Featured Row -->
+                <div class="form-row">
+                    <!-- Read Time -->
+                    <div class="form-group {% if form.read_time.errors %}field-error{% endif %}">
+                        <label for="read_time">Estimated Read Time (minutes)</label>
+                        {{ form.read_time(class="form-control", type="number", min="1", max="60") }}
+                        {% if form.read_time.errors %}
+                            <div class="error-message">
+                                {% for error in form.read_time.errors %}{{ error }}{% endfor %}
+                            </div>
+                        {% endif %}
+                        <div class="form-help">Estimated reading time for this post</div>
+                    </div>
+
+                    <!-- Featured -->
+                    <div style="display: flex; align-items: flex-end;">
+                        <div class="checkbox-group">
+                            {{ form.featured(class="form-check-input") }}
+                            <label for="featured">
+                                <i class="bi bi-star-fill"></i> Mark as Featured Post
+                            </label>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Form Actions -->
+                <div class="form-actions">
+                    {{ form.submit(class="btn-submit") }}
+                    <a href="{{ url_for('main.admin_dashboard') }}" class="btn-cancel">Cancel</a>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const aiBtn = document.getElementById('aiGenerateBtn');
+    const aiAutoBtn = document.getElementById('aiAutoBtn');
+    const aiTopic = document.getElementById('aiTopic');
+    const aiTone = document.getElementById('aiTone');
+    const aiWords = document.getElementById('aiWords');
+    const aiStatus = document.getElementById('aiStatus');
+    const authorEl = document.getElementById('author');
+
+    function showStatus(message, kind = 'info') {
+        aiStatus.className = `alert alert-${kind}`;
+        aiStatus.textContent = message;
+        aiStatus.style.display = 'block';
+    }
+
+    async function generatePost({ autoTopic }) {
+        const author = (authorEl.value || '').trim();
+        if (author.length < 2) {
+            showStatus('Please enter the author name first.', 'warning');
+            authorEl.focus();
+            return;
+        }
+
+        const topic = (aiTopic.value || '').trim();
+        if (!autoTopic && topic.length < 6) {
+            showStatus('Please provide a longer topic prompt (at least 6 characters).', 'warning');
+            return;
+        }
+
+        const categoryEl = document.getElementById('category');
+        const payload = {
+            topic,
+            tone: aiTone.value,
+            target_words: Number(aiWords.value || 900),
+            category: categoryEl ? categoryEl.value : 'Trading',
+            author,
+            auto_topic: autoTopic,
+        };
+
+        aiBtn.disabled = true;
+        aiAutoBtn.disabled = true;
+        aiBtn.textContent = 'Generating...';
+        aiAutoBtn.textContent = 'Generating...';
+        showStatus('Generating draft post with AI. Please wait...', 'info');
+
+        try {
+            const response = await fetch('/api/admin/blog/generate', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload),
+            });
+            const result = await response.json();
+            if (!response.ok || !result.success) {
+                throw new Error(result.error || 'AI generation failed');
+            }
+
+            aiTopic.value = result.topic || topic;
+            if (categoryEl && result.category) {
+                categoryEl.value = result.category;
+            }
+            document.getElementById('title').value = result.title || '';
+            document.getElementById('excerpt').value = result.excerpt || '';
+            document.getElementById('content').value = result.content || '';
+            document.getElementById('read_time').value = String(result.read_time || 5);
+            showStatus('AI draft generated and applied to the form.', 'success');
+        } catch (error) {
+            showStatus(error.message || 'Unable to generate post with AI.', 'danger');
+        } finally {
+            aiBtn.disabled = false;
+            aiAutoBtn.disabled = false;
+            aiBtn.textContent = 'Generate from Topic';
+            aiAutoBtn.textContent = 'Author Only Auto Generate';
+        }
+    }
+
+    aiBtn.addEventListener('click', () => generatePost({ autoTopic: false }));
+    aiAutoBtn.addEventListener('click', () => generatePost({ autoTopic: true }));
+});
+</script>
+{% endblock %}

@@ -1,0 +1,276 @@
+{% extends "base.html" %}
+
+{% block title %}About Us - Trading Scanner{% endblock %}
+
+{% block extra_css %}
+<style>
+    .about-hero {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        color: white;
+        padding: 4rem 2rem;
+        text-align: center;
+        margin-bottom: 4rem;
+    }
+    
+    .about-hero h1 {
+        font-size: 3rem;
+        font-weight: 700;
+        margin-bottom: 1rem;
+    }
+    
+    .about-section {
+        padding: 4rem 0;
+    }
+    
+    .about-content {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 3rem;
+        align-items: center;
+        margin-bottom: 4rem;
+    }
+    
+    @media (max-width: 768px) {
+        .about-content {
+            grid-template-columns: 1fr;
+        }
+    }
+    
+    .about-text h2 {
+        font-size: 2rem;
+        margin-bottom: 1.5rem;
+        color: #333;
+    }
+    
+    .about-text h2 i {
+        color: #667eea;
+        margin-right: 0.5rem;
+    }
+    
+    .about-text p {
+        font-size: 1.1rem;
+        line-height: 1.8;
+        color: #555;
+        margin-bottom: 1rem;
+    }
+    
+    .about-image {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        border-radius: 12px;
+        padding: 2rem;
+        text-align: center;
+        min-height: 350px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .about-image i {
+        font-size: 5rem;
+        color: rgba(255,255,255,0.3);
+    }
+    
+    .values-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+        gap: 2rem;
+        margin: 3rem 0;
+    }
+    
+    .value-card {
+        background: white;
+        padding: 2rem;
+        border-radius: 12px;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        text-align: center;
+        transition: all 0.3s ease;
+    }
+    
+    .value-card:hover {
+        transform: translateY(-5px);
+        box-shadow: 0 8px 25px rgba(0,0,0,0.12);
+    }
+    
+    .value-icon {
+        font-size: 2.5rem;
+        color: #667eea;
+        margin-bottom: 1rem;
+    }
+    
+    .value-card h4 {
+        font-weight: 600;
+        color: #333;
+        margin-bottom: 0.5rem;
+    }
+    
+    .value-card p {
+        color: #666;
+        font-size: 0.95rem;
+    }
+    
+    .team-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 2rem;
+        margin: 3rem 0;
+    }
+    
+    .team-member {
+        background: white;
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: 0 4px 15px rgba(0,0,0,0.08);
+        transition: all 0.3s ease;
+    }
+    
+    .team-member:hover {
+        transform: translateY(-8px);
+        box-shadow: 0 8px 30px rgba(0,0,0,0.12);
+    }
+    
+    .team-member-image {
+        background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        height: 250px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .team-member-image i {
+        font-size: 4rem;
+        color: rgba(255,255,255,0.3);
+    }
+    
+    .team-member-content {
+        padding: 2rem;
+        text-align: center;
+    }
+    
+    .team-member h5 {
+        font-weight: 600;
+        margin-bottom: 0.5rem;
+        color: #333;
+    }
+    
+    .team-member .role {
+        color: #667eea;
+        font-weight: 500;
+        font-size: 0.9rem;
+        margin-bottom: 0.5rem;
+    }
+    
+    .team-member p {
+        color: #666;
+        font-size: 0.9rem;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<!-- Hero Section -->
+<div class="about-hero">
+    <div class="container">
+        <h1><i class="bi bi-info-circle"></i> About Trading Scanner</h1>
+        <p style="font-size: 1.2rem; opacity: 0.95;">Empowering traders with intelligent technology and real-time insights since 2024</p>
+    </div>
+</div>
+
+<!-- About Section -->
+<section class="about-section">
+    <div class="container">
+        <!-- Our Story -->
+        <div class="about-content">
+            <div class="about-text">
+                <h2><i class="bi bi-rocket"></i> Our Story</h2>
+                <p>Trading Scanner was founded by a team of financial experts and software engineers with a shared vision: to democratize access to professional-grade trading tools.</p>
+                <p>We recognized that retail traders were missing out on powerful market analysis capabilities typically reserved for institutional investors. Our mission became clear: build an intuitive, affordable platform that gives every trader the edge they need to succeed.</p>
+                <p>Today, Trading Scanner serves thousands of active traders worldwide, helping them make smarter investment decisions with real-time data and advanced algorithms.</p>
+            </div>
+            <div class="about-image">
+                <i class="bi bi-graph-up-arrow"></i>
+            </div>
+        </div>
+
+        <!-- Mission & Vision -->
+        <div class="about-content" style="margin-top: 4rem;">
+            <div class="about-image">
+                <i class="bi bi-bullseye"></i>
+            </div>
+            <div class="about-text">
+                <h2><i class="bi bi-star"></i> Mission & Vision</h2>
+                <p><strong>Our Mission:</strong> To provide accessible, reliable, and intelligent trading tools that empower investors to make informed decisions and achieve their financial goals.</p>
+                <p><strong>Our Vision:</strong> To become the world's most trusted platform for real-time stock scanning and trading signals, enabling individuals to compete with institutional traders.</p>
+                <p>We believe in transparency, innovation, and customer success. Every feature we build is designed with our users in mind.</p>
+            </div>
+        </div>
+
+        <!-- Core Values -->
+        <h2 style="text-align: center; font-size: 2rem; margin: 3rem 0 2rem;">Our Core Values</h2>
+        <div class="values-grid">
+            <div class="value-card">
+                <div class="value-icon">
+                    <i class="bi bi-shield-check"></i>
+                </div>
+                <h4>Reliability</h4>
+                <p>We ensure 98% uptime and accurate data. Our platform is built to be dependable when it matters most.</p>
+            </div>
+            <div class="value-card">
+                <div class="value-icon">
+                    <i class="bi bi-lightbulb"></i>
+                </div>
+                <h4>Innovation</h4>
+                <p>We continuously improve our algorithms and features to stay ahead of market trends and user needs.</p>
+            </div>
+            <div class="value-card">
+                <div class="value-icon">
+                    <i class="bi bi-people"></i>
+                </div>
+                <h4>Community</h4>
+                <p>We foster a supportive community where traders learn from each other and grow together.</p>
+            </div>
+            <div class="value-card">
+                <div class="value-icon">
+                    <i class="bi bi-lock"></i>
+                </div>
+                <h4>Security</h4>
+                <p>Your data privacy and account security are our top priorities with enterprise-grade encryption.</p>
+            </div>
+        </div>
+
+        <!-- Leadership Team -->
+        <h2 style="text-align: center; font-size: 2rem; margin: 4rem 0 2rem;">Our Leadership Team</h2>
+        <div class="team-grid">
+            <div class="team-member">
+                <div class="team-member-image">
+                    <i class="bi bi-person-circle"></i>
+                </div>
+                <div class="team-member-content">
+                    <h5>John Anderson</h5>
+                    <div class="role">Chief Executive Officer</div>
+                    <p>Former hedge fund manager with 15+ years of trading experience. Harvard MBA.</p>
+                </div>
+            </div>
+            <div class="team-member">
+                <div class="team-member-image">
+                    <i class="bi bi-person-circle"></i>
+                </div>
+                <div class="team-member-content">
+                    <h5>Sarah Mitchell</h5>
+                    <div class="role">Chief Technology Officer</div>
+                    <p>Software architect with expertise in fintech and real-time data processing systems.</p>
+                </div>
+            </div>
+            <div class="team-member">
+                <div class="team-member-image">
+                    <i class="bi bi-person-circle"></i>
+                </div>
+                <div class="team-member-content">
+                    <h5>Michael Chen</h5>
+                    <div class="role">Head of Product</div>
+                    <p>Product strategist who has launched 5 successful fintech platforms with millions of users.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+{% endblock %}
